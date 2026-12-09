@@ -60,6 +60,7 @@ export function cleanProposal(p, { allowUpdate = false, knownIds = null } = {}) 
     tags: Array.isArray(p.tags) ? p.tags.map((t) => clean(t, 32).toLowerCase()).filter(Boolean).slice(0, 4) : [],
     confidence: typeof p.confidence === 'number' ? Math.max(0, Math.min(1, p.confidence)) : 0.7,
   };
+  if (type === 'signal') out.date = null; // interests and habits are not events
   if (out.endDate && out.date && out.endDate < out.date) out.endDate = null;
   if (!out.date) { out.time = null; out.repeat = null; out.endDate = null; }
   if (p.noted_on && isIsoDate(p.noted_on)) out.notedOn = p.noted_on;

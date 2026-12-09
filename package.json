@@ -8,7 +8,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs && wrangler pages dev dist --port 8788 --d1 DB=cardlet-local --compatibility-date 2026-11-01",
-    "test": "node --test tests/unit/"
+    "test": "node --test tests/unit/*.test.js"
   },
   "devDependencies": {
     "@fontsource/atkinson-hyperlegible-next": "5.3.1",
