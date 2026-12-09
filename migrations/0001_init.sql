@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS ai_day (day TEXT PRIMARY KEY, spent_micro INTEGER NOT NULL DEFAULT 0, calls INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS ai_client (day TEXT NOT NULL, client TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, client));
+CREATE TABLE IF NOT EXISTS ai_minute (bucket TEXT NOT NULL, client TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (bucket, client));
+CREATE TABLE IF NOT EXISTS vaults (id TEXT PRIMARY KEY, auth_hash TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, last_seen TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS items (vault_id TEXT NOT NULL, id TEXT NOT NULL, seq INTEGER NOT NULL, blob TEXT, deleted INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, PRIMARY KEY (vault_id, id));
+CREATE INDEX IF NOT EXISTS items_seq ON items (vault_id, seq);
+CREATE TABLE IF NOT EXISTS connections (id TEXT PRIMARY KEY, vault_id TEXT NOT NULL, token_hash TEXT NOT NULL, name TEXT NOT NULL, perms TEXT NOT NULL, snapshot TEXT, snapshot_at TEXT, created_at TEXT NOT NULL, last_used_at TEXT);
+CREATE INDEX IF NOT EXISTS connections_vault ON connections (vault_id);
+CREATE TABLE IF NOT EXISTS inbox (id TEXT PRIMARY KEY, vault_id TEXT NOT NULL, connection_id TEXT NOT NULL, blob BLOB NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS inbox_vault ON inbox (vault_id);

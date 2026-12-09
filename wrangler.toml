@@ -1,0 +1,16 @@
+# Local development only. There is deliberately no pages_build_output_dir here:
+# in production the Cloudflare Pages dashboard holds the D1 binding, variables and secrets
+# (see DEPLOY.md), so this file never carries an account-specific id or a secret.
+name = "cardlet"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cardlet-local"
+database_id = "cardlet-local"
+
+[vars]
+SYNC_ENABLED = "1"
+AI_DAILY_BUDGET_USD = "2"
+AI_CLIENT_DAILY_CALLS = "300"
+AI_CLIENT_MINUTE_CALLS = "30"
