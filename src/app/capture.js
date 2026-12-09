@@ -91,22 +91,22 @@ export async function addCapture({ text = '', url = '', title = '', note = '', f
   return card;
 }
 
-let running = 0;
 const MAX_PARALLEL = 2;
+const busy = new Set(); // ids of cards being read right now
 let retryTimer = null;
 
 export function processQueue() {
   if (!aiOn()) return;
-  const waiting = state.cards.filter((c) => c.kind === 'capture' && (c.status === 'reading' || (c.status === 'queued' && navigator.onLine)) && !c._busy);
+  const waiting = state.cards.filter((c) => c.kind === 'capture' && (c.status === 'reading' || (c.status === 'queued' && navigator.onLine)) && !busy.has(c.id));
   for (const card of waiting) {
-    if (running >= MAX_PARALLEL) break;
-    card._busy = true;
-    running++;
-    readCard(card).finally(() => {
-      running--;
-      delete card._busy;
-      processQueue();
-    });
+    if (busy.size >= MAX_PARALLEL) break;
+    busy.add(card.id);
+    readCard(card)
+      .catch((e) => saveCard({ ...card, status: 'failed', error: e.message || String(e) }).catch(() => {}))
+      .finally(() => {
+        busy.delete(card.id);
+        processQueue();
+      });
   }
 }
 

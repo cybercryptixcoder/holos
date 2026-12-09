@@ -213,8 +213,12 @@ with sync_playwright() as p:
 
     # Revoke the connection
     a.goto(BASE + '/#/now'); a.goto(BASE + '/#/connect')
-    a.locator('details.conn', has_text='Claude').locator('summary').click()
-    a.locator('details.conn', has_text='Claude').locator('button:has-text("Remove connection")').click()
+    det = a.locator('details.conn', has_text='Claude')
+    if not det.evaluate('d => d.open'):
+        det.locator('summary').click()
+    a.wait_for_timeout(1500)  # a sync redraw must not close it
+    check(det.evaluate('d => d.open'), 'an opened connection stays open while syncing')
+    det.locator('button:has-text("Remove connection")').click()
     a.wait_for_timeout(1500)
     r = requests.post(url, json={'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'}, headers={'MCP-Protocol-Version': '2025-11-25', 'Accept': 'application/json, text/event-stream'}, timeout=10)
     check(r.status_code == 404, 'removed connection stops working', str(r.status_code))

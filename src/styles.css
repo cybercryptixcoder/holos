@@ -162,10 +162,13 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 .section-title { font-size: 1.0625rem; margin-bottom: var(--s3); }
 
 /* ---------- now ---------- */
-.now-grid { display: grid; gap: var(--s5); }
+.now-grid { display: grid; gap: var(--s4) var(--s5); }
+.now-more > .panel:last-child, .now-coming > .panel:last-child { margin-bottom: 0; }
 @media (min-width: 960px) {
-  .now-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
-  .now-sections { position: sticky; top: 76px; }
+  .now-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-areas: 'main coming' 'more coming'; align-items: start; }
+  .now-main { grid-area: main; }
+  .now-more { grid-area: more; }
+  .now-coming { grid-area: coming; }
 }
 .welcome { margin: var(--s2) 0 var(--s5); }
 .welcome h1 { font-size: 2rem; max-width: 18ch; }
@@ -188,7 +191,7 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 
 .panel { background: var(--card); border-radius: 10px; box-shadow: var(--shadow-card); padding: var(--s4) var(--s5); margin-bottom: var(--s4); }
 .panel > :last-child { margin-bottom: 0; }
-.now-sections .panel { padding: var(--s4); }
+.now-coming .panel, .now-more .panel { padding: var(--s4); }
 .bucket + .bucket { margin-top: var(--s3); }
 .bucket h3 { font-size: .8125rem; font-weight: 600; color: var(--pencil); margin: 0 0 4px; }
 .bucket h3.today { color: var(--red); }

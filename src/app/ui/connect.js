@@ -5,6 +5,7 @@ import { CATEGORIES, CATEGORY_LABELS, PRIVATE_BY_DEFAULT } from '../../../shared
 
 let off = null;
 let justCreated = null;
+const openIds = new Set(); // connection panels the person has opened, kept open across redraws
 
 const CLIENTS = [
   ['Claude', (u) => [
@@ -145,7 +146,8 @@ function connectionForm(onDone) {
 
 function connectionItem(c, redraw) {
   const url = c.perms.capture && !c.perms.read ? sync.captureUrl(c) : sync.connectionUrl(c);
-  const open = justCreated === c.id;
+  const open = justCreated === c.id || openIds.has(c.id);
+  if (open) openIds.add(c.id);
   const det = h('details', { class: 'conn', open },
     h('summary', null,
       h('span', { class: 'conn-name', text: c.name }),
@@ -159,6 +161,7 @@ function connectionItem(c, redraw) {
         if (!confirm(`Remove ${c.name}? It will stop working immediately.`)) return;
         try { await sync.removeConnection(c.id); toast('Removed.'); redraw(); } catch (e) { toast(e.message); }
       }, { class: 'btn btn-quiet danger', icon: 'trash' }))));
+  det.addEventListener('toggle', () => (det.open ? openIds.add(c.id) : openIds.delete(c.id)));
   return det;
 }
 
@@ -191,14 +194,18 @@ function syncOn(container) {
     const s = sync.sync;
     mount(status, s.status === 'error' ? h('span', { class: 'error', text: `Sync problem: ${s.error}` }) : s.status === 'syncing' ? 'Syncing…' : s.lastSync ? `Synced ${relTime(s.lastSync)}` : 'Sync is on.');
   };
+  let drawnSig = null;
   const draw = () => {
     drawStatus();
+    const sig = JSON.stringify(sync.sync.connections.map((c) => [c.id, c.name, c.lastUsedAt, c.missing, c.categories, c.perms]));
+    if (sig === drawnSig) return;
+    drawnSig = sig;
     const conns = sync.sync.connections.filter((c) => c.perms.read || c.perms.suggest);
     const caps = sync.sync.connections.filter((c) => c.perms.capture && !c.perms.read);
     mount(list, conns.length ? conns.map((c) => connectionItem(c, draw)) : h('p', { class: 'empty', text: 'No AI is connected yet.' }));
     mount(captureList, caps.map((c) => connectionItem(c, draw)));
   };
-  const newConn = button('Connect an AI', () => { mount(formSlot, connectionForm(() => { mount(formSlot); draw(); })); newConn.hidden = true; }, { class: 'btn btn-primary', icon: 'plus' });
+  const newConn = button('Connect an AI', () => { mount(formSlot, connectionForm(() => { mount(formSlot); newConn.hidden = false; draw(); })); newConn.hidden = true; }, { class: 'btn btn-primary', icon: 'plus' });
   const newCap = button('Make a capture link', async () => {
     try {
       const c = await sync.createConnection({ name: 'iPhone shortcut', read: false, capture: true, categories: [] });

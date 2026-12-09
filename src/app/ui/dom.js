@@ -101,6 +101,7 @@ export function toast(message, { action, onAction, ms = 4200 } = {}) {
   const t = h('div', { class: 'toast' }, h('span', { text: message }));
   if (action) t.appendChild(button(action, () => { onAction && onAction(); t.remove(); }, { class: 'btn btn-link' }));
   liveRegion.appendChild(t);
+  while (liveRegion.children.length > 2) liveRegion.firstChild.remove();
   setTimeout(() => t.remove(), ms);
 }
 

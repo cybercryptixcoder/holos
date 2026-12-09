@@ -1,0 +1,6 @@
+# Copy to .dev.vars (git ignores it) for `npm run dev`.
+LUMINAL_API_KEY=your-luminal-key
+RATE_SALT=any-random-string
+# Optional:
+# LUMINAL_BASE_URL=https://flash.luminal.cloud/v1
+# LUMINAL_MODEL=deepseek-ai/DeepSeek-V4.1-Flash

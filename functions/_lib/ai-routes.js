@@ -5,7 +5,7 @@ import { INTERPRET, EXTRACT, CONSOLIDATE, BRIEF, PROFILE } from './prompts.js';
 import { unfurl } from './unfurl.js';
 import { cleanProposal, cleanChoices } from '../../shared/schema.js';
 import { isIsoDate, weekContext, todayIn } from '../../shared/dates.js';
-import { clean } from '../../shared/text.js';
+import { clean, jaccard, tokenSet } from '../../shared/text.js';
 
 const MAX_IMAGE_CHARS = 2_200_000; // ~1.6 MB JPEG as a data URL
 
@@ -38,6 +38,11 @@ function relatedLines(related) {
     lines.push(`- [${clean(r.id, 40)}] (${clean(bits, 80)}) ${clean(r.statement, 200)}`);
   }
   return { ids, text: lines.join('\n') };
+}
+
+// Two proposals for the same dated thing ("Sam's birthday Dec 21" twice): keep the first.
+function sameThing(a, b) {
+  return !!a.date && a.date === b.date && a.op === 'create' && b.op === 'create' && jaccard(tokenSet(a.statement), tokenSet(b.statement)) >= 0.35;
 }
 
 export async function interpret(request, env) {
@@ -78,7 +83,8 @@ export async function interpret(request, env) {
     .map((p) => cleanProposal(p, { allowUpdate: true, knownIds: ids }))
     .filter(Boolean)
     .slice(0, 3)
-    .map((p) => (p.type === 'signal' ? { ...p, date: null, time: null, repeat: null, endDate: null } : p));
+    .map((p) => (p.type === 'signal' ? { ...p, date: null, time: null, repeat: null, endDate: null } : p))
+    .filter((p, i, all) => !all.slice(0, i).some((q) => sameThing(q, p)));
   let choices = cleanChoices(data.choices);
   if (!proposals.length) choices = choices.filter((c) => c.effect === 'item_only' || c.effect === 'discard');
   if (proposals.length && !choices.some((c) => c.effect === 'keep')) choices.unshift({ label: 'Keep', effect: 'keep' });

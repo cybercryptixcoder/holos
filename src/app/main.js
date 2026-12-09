@@ -115,8 +115,15 @@ async function start() {
     mount(viewEl, h('div', { class: 'panel' }, h('h1', { text: "Cardlet can't open its storage" }), h('p', { text: e.message || 'Your browser blocked local storage. Private browsing modes can do this.' })));
     return;
   }
+  // The site's switches (AI reading, sync). Remembered so the app works the same offline.
   const cfg = await api.getConfig();
-  if (cfg.ok) Object.assign(state.config, cfg.data);
+  if (cfg.ok) {
+    Object.assign(state.config, cfg.data);
+    db.setMeta('config', cfg.data).catch(() => {});
+  } else {
+    const last = await db.getMeta('config').catch(() => null);
+    if (last) Object.assign(state.config, last);
+  }
   await syncMod.init().catch((e) => console.warn('sync init', e));
   await handleFragment();
   await takeShared();

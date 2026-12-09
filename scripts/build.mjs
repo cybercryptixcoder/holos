@@ -39,6 +39,7 @@ for (const w of [400, 600, 700]) {
   const name = `atkinson-hyperlegible-next-latin-${w}-normal.woff2`;
   cpSync(join(fontDir, name), join(out, 'assets', 'fonts', name));
 }
+cpSync(join(fontDir, '..', 'LICENSE'), join(out, 'assets', 'fonts', 'OFL.txt'));
 
 const files = readdirSync(out, { recursive: true }).filter((f) => !String(f).startsWith('.'));
 console.log(`built ${hash}: ${files.length} files in dist/`);

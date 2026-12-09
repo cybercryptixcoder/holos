@@ -8,7 +8,7 @@ import { formatDate, formatTime, bucketFor, isIsoDate } from '../../../shared/da
 
 let off = null;
 let root = null;
-let stackEl, sectionsEl, welcomeEl;
+let stackEl, comingEl, moreEl, welcomeEl;
 let attached = [];
 const objectUrls = new Map();
 
@@ -16,12 +16,14 @@ export function render(container, query) {
   root = container;
   attached = [];
   stackEl = h('section', { class: 'stack', 'aria-label': 'New cards to confirm' });
-  sectionsEl = h('div', { class: 'now-sections' });
+  comingEl = h('div', { class: 'now-coming' });
+  moreEl = h('div', { class: 'now-more' });
   welcomeEl = h('div');
   mount(container,
     h('div', { class: 'now-grid' },
       h('div', { class: 'now-main' }, welcomeEl, captureBox(), stackEl),
-      sectionsEl));
+      comingEl,
+      moreEl));
   if (query.get('share') === 'retry') toast('Sharing needs Cardlet to be open once first. Try sharing again.');
   drawWelcome(query.get('welcome') === '1');
   drawStack();
@@ -306,7 +308,8 @@ function drawSections() {
             h('span', { class: 'strength', role: 'img', 'aria-label': e.count > 1 ? `noted ${e.count} times` : 'noted once' }, '●'.repeat(e.count >= 4 ? 3 : e.count >= 2 ? 2 : 1))))))
       : h('p', { class: 'empty', text: 'Interests show up here as you add things.' }));
 
-  mount(sectionsEl, coming, motion, into);
+  mount(comingEl, coming);
+  mount(moreEl, motion, into);
 }
 
 export { isIsoDate };

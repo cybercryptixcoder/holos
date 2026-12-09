@@ -34,6 +34,11 @@ export function estimate(items) {
   return { batches, seconds };
 }
 
+// Worth another try: busy, rate limited, timed out, or a server hiccup.
+function transient(res) {
+  return ['rate_limited', 'ai_busy', 'timeout', 'network'].includes(res.code) || res.status >= 500;
+}
+
 // Runs extraction and consolidation. onProgress({ done, total, phase }). Returns candidates.
 export async function readSource(source, { onProgress, signal } = {}) {
   const batches = batchesOf(source.items);
@@ -48,8 +53,8 @@ export async function readSource(source, { onProgress, signal } = {}) {
       if (signal && signal.aborted) return;
       const { b } = queue.shift();
       let res = await api.extract(source.sourceKind, b);
-      if (!res.ok && (res.code === 'rate_limited' || res.code === 'ai_busy')) {
-        await new Promise((r) => setTimeout(r, Math.max(3, res.retryAfter || 5) * 1000));
+      for (let attempt = 1; attempt <= 2 && !res.ok && transient(res) && !(signal && signal.aborted); attempt++) {
+        await new Promise((r) => setTimeout(r, Math.max(3, res.retryAfter || 4 * attempt) * 1000));
         res = await api.extract(source.sourceKind, b);
       }
       if (res.ok) {

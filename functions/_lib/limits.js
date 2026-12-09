@@ -8,7 +8,7 @@ import { sha256hex } from '../../shared/crypto.js';
 export function limitsFrom(env) {
   const num = (v, d) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : d);
   return {
-    budgetMicro: Math.round(num(env.AI_DAILY_BUDGET_USD, 2) * 1e6),
+    budgetMicro: Math.round(num(env.AI_DAILY_BUDGET_USD, 1) * 1e6),
     perDay: num(env.AI_CLIENT_DAILY_CALLS, 300),
     perMinute: num(env.AI_CLIENT_MINUTE_CALLS, 30),
   };
