@@ -56,9 +56,11 @@ export function openSheet({ entry = null, title, onSave, saveLabel = 'Save' } = 
   const syncKind = () => {
     const isFact = kind.value === 'fact';
     dateGroup.hidden = !isFact;
-    moreDate.hidden = !isFact;
+    moreDate.hidden = !isFact || !date.value; // repeating and end dates only make sense once there is a date
   };
   kind.addEventListener('change', syncKind);
+  date.addEventListener('input', syncKind);
+  date.addEventListener('change', syncKind);
   syncKind();
 
   const evidence = h('div', { class: 'evidence' });

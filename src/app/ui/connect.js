@@ -9,17 +9,17 @@ const openIds = new Set(); // connection panels the person has opened, kept open
 
 const CLIENTS = [
   ['Claude', (u) => [
-    'In Claude (web, desktop or mobile), open Customize, then Connectors, and choose Add custom connector.',
-    'Paste the address below as the server URL. For sign-in, choose No sign-in. Add it.',
-    'In a chat, switch Cardlet on from the + menu. Free plans can add one custom connector.',
+    'On claude.ai or in the Claude app, go to Customize > Connectors and choose Add custom connector.',
+    'Name it Cardlet and paste the address above as the server URL. Leave the OAuth settings empty: Cardlet needs no sign-in. Add it.',
+    'In a chat, turn Cardlet on from the + menu. Free plans can add one custom connector; on Team and Enterprise plans an Owner adds it.',
   ]],
   ['ChatGPT', (u) => [
-    'On chatgpt.com (Plus or Pro), open chatgpt.com/plugins, choose Add, then Create custom MCP server.',
-    'Paste the address below. Set authentication to No authentication and create it.',
+    'On chatgpt.com, go to chatgpt.com/plugins, select the + button, then Add custom MCP server. (If you don\'t see it, turn on Developer mode in Settings first.)',
+    'Paste the address above. Set authentication to No authentication and create it.',
     'Pick Cardlet from the tools menu in a chat.',
   ]],
   ['Gemini', (u) => [
-    "In the Gemini web app, open Connected apps in settings and add a custom app with the address below (Keep Activity must be on).",
+    "In the Gemini web app, open Connected apps in settings and add a custom app with the address above (Keep Activity must be on).",
     'After that it also works in the Gemini mobile app.',
   ]],
   ['Cursor', (u) => ['Settings → MCP → Add a server with this URL, or add it to ~/.cursor/mcp.json:', { code: JSON.stringify({ mcpServers: { cardlet: { url: u } } }, null, 2) }]],
