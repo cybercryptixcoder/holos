@@ -49,8 +49,8 @@ def statements(pg):
 CAT_LABELS = {'plans': 'Plans and events', 'health': 'Health', 'preferences': 'How I like things', 'projects': 'Projects', 'work': 'Work and school'}
 
 def new_card(pg, statement, category, date=None):
-    pg.goto(BASE + '/#/now'); pg.goto(BASE + '/#/cards')
-    pg.click('button:has-text("New card")')
+    pg.goto(BASE + '/#/now'); pg.goto(BASE + '/#/settings')
+    pg.click('button:has-text("Write a card yourself")')
     d = pg.locator('dialog.sheet')
     d.get_by_label('What should AIs know?').fill(statement)
     d.locator('[role=radiogroup][aria-label=Category] label', has_text=CAT_LABELS[category]).click()
@@ -90,11 +90,13 @@ with sync_playwright() as p:
     new_card(a, 'Prefers short answers with bullet points', 'preferences')
     phys = [e for e in a.evaluate(ENTRIES_JS) if 'Physio' in e['statement']]
     check(phys and phys[0]['private'], 'health card is private by default')
-    a.goto(BASE + '/#/connect')
-    a.click('button:has-text("Turn on sync")')
-    a.wait_for_selector('h2:has-text("Live connections")', timeout=20000)
+    a.goto(BASE + '/#/now')
+    check("can't see" in a.inner_text('.topbar .status'), 'home says Claude cannot see the cards yet')
+    a.click('.topbar .status')
+    a.click('button:has-text("Connect Claude")')
+    a.wait_for_selector('input[aria-label="Claude address"]', timeout=20000)
     a.wait_for_function("() => /Synced/.test(document.querySelector('.sync-status')?.innerText || '')", timeout=20000)
-    check(True, 'sync turns on')
+    check(True, 'one tap turns on sync and makes Claude its address')
 
     # The server only ever holds ciphertext
     if D1:
@@ -103,11 +105,7 @@ with sync_playwright() as p:
         check(len(blobs) > 100 and b'Mexico' not in blobs and b'Physio' not in blobs, 'server copy is encrypted', str(len(blobs)))
         db.close()
 
-    # Connect an AI
-    a.click('button:has-text("Connect an AI")')
-    a.locator('form.conn-form select').select_option('Claude')
-    a.click('form.conn-form button[type=submit]')
-    a.wait_for_selector('input[aria-label="Claude address"]', timeout=20000)
+    # Claude's address
     url = a.locator('input[aria-label="Claude address"]').input_value()
     check(re.match(rf'^{re.escape(BASE)}/mcp/[\w-]+\.[\w-]+$', url), 'connection gets its own address', url)
     a.wait_for_timeout(3500)  # snapshot upload is debounced
@@ -127,6 +125,7 @@ with sync_playwright() as p:
     check(out['protocol'] in ('2025-11-25', '2025-06-18'), 'MCP handshake (stable protocol)', out['protocol'])
     check(set(out['tools']) == {'get_user_context', 'search_user_context', 'suggest_context_entry'}, 'three tools listed', str(out['tools']))
     check('get_user_context' in out['instructions'], 'server instructions tell the AI when to read')
+    check('memory' in out['instructions'], 'server instructions ask the AI to use it like memory')
     ctx_text = out['ctx'][0]
     check('Mexico City' in ctx_text and 'bullet points' in ctx_text, 'get_user_context returns the cards', ctx_text[:300])
     check('Physio' not in ctx_text, 'private card is not shared')
@@ -149,15 +148,16 @@ with sync_playwright() as p:
     # The suggestion reaches device A's inbox and is confirmed
     sync_now(a)
     a.goto(BASE + '/#/now')
-    a.wait_for_selector('.stack .index-card', timeout=20000)
-    stack = a.inner_text('.stack')
+    a.wait_for_selector('.deck .index-card', timeout=20000)
+    stack = a.inner_text('.deck')
     check('Suggested by Claude' in stack and 'pottery' in stack.lower(), 'suggestion shows on Now', stack[:200])
-    a.click('.stack button:has-text("Keep")')
+    a.click('.deck button:has-text("Keep")')
     a.wait_for_timeout(500)
     check(any('pottery' in s.lower() for s in statements(a)), 'confirmed suggestion becomes a card')
 
     # Capture link (iPhone shortcut path): multipart POST with a screenshot and a note
     a.goto(BASE + '/#/now'); a.goto(BASE + '/#/connect')
+    a.click('summary:has-text("Share from an iPhone")')
     a.click('button:has-text("Make a capture link")')
     a.wait_for_selector('input[aria-label="iPhone shortcut address"]', timeout=20000)
     cap = a.locator('input[aria-label="iPhone shortcut address"]').input_value()
@@ -169,19 +169,20 @@ with sync_playwright() as p:
     check(r.status_code in (200, 202), 'capture link accepts a link')
     sync_now(a)
     a.goto(BASE + '/#/now')
-    a.wait_for_function("() => /Homework 9|STAT 318/i.test(document.querySelector('.stack')?.innerText || '') && !document.querySelector('.stack .reading')", timeout=120000)
-    stack = a.inner_text('.stack')
+    a.wait_for_function("() => /Homework 9|STAT 318/i.test(document.querySelector('.deck')?.innerText || '') && !document.querySelector('.deck .reading')", timeout=120000)
+    stack = a.inner_text('.deck')
     check(re.search('via iPhone shortcut', stack), 'captured item names where it came from', stack[:200])
-    a.locator('.stack .card-actions button').first.click()
+    a.locator('.deck .card-actions button').first.click()
     a.wait_for_timeout(500)
     hw = [e for e in a.evaluate(ENTRIES_JS) if re.search('318|homework', e['statement'], re.I)]
     check(hw and hw[0].get('date') == '2026-12-15', 'captured screenshot becomes a dated card', json.dumps(hw)[:300])
-    a.wait_for_function("() => /Mexico/i.test(document.querySelector('.stack')?.innerText || '') && !document.querySelector('.stack .reading')", timeout=120000)
-    a.locator('.stack .card-actions button').first.click()
+    a.wait_for_function("() => /Mexico/i.test(document.querySelector('.deck')?.innerText || '') && !document.querySelector('.deck .reading')", timeout=120000)
+    a.locator('.deck .card-actions button').first.click()
     a.wait_for_timeout(300)
 
     # Pair device B
     a.goto(BASE + '/#/now'); a.goto(BASE + '/#/connect')
+    a.click('summary:has-text("Your other devices")')
     a.click('button:has-text("Show pairing link")')
     link = a.locator('input[aria-label="Pairing link"]').input_value()
     check('#pair=' in link, 'pairing link shown')
@@ -192,7 +193,8 @@ with sync_playwright() as p:
     a_st = statements(a)
     check(sorted(b_st) == sorted(a_st), 'paired device gets every card', f'A={a_st} B={b_st}'[:400])
     check(any('Physio' in s for s in b_st), 'private cards sync between your own devices')
-    check('Claude' in b.inner_text('.conn-list'), 'paired device sees the connections')
+    b.wait_for_selector('.claude-card', timeout=10000)
+    check('Claude' in b.inner_text('.claude-card'), 'paired device sees the Claude connection')
 
     # Changes flow both ways, deletes included
     new_card(b, 'Pocketmap beta launch', 'projects', '2027-02-01')
@@ -200,8 +202,8 @@ with sync_playwright() as p:
     sync_now(b)
     sync_now(a)
     check('Pocketmap beta launch' in statements(a), 'card made on B reaches A')
-    a.goto(BASE + '/#/now'); a.goto(BASE + '/#/cards')
-    a.locator('.card-list .row', has_text='Trip to Mexico City').first.click()
+    a.goto(BASE + '/#/now')
+    a.locator('.context-list .row', has_text='Trip to Mexico City').first.click()
     a.click('dialog.sheet button:has-text("Delete")')
     a.wait_for_timeout(2500)
     sync_now(a)
@@ -211,23 +213,25 @@ with sync_playwright() as p:
     # The AI's view follows: B's new card is visible after A or B uploads a snapshot
     b.wait_for_timeout(3500)
     out3 = run(mcp_session(url, 'legacy', [('ctx', 'get_user_context', {})]))
-    check('Pocketmap' in out3['ctx'][0] and 'Mexico City' not in out3['ctx'][0], 'connected AI sees the latest cards', out3['ctx'][0][:300])
+    check('Pocketmap' in out3['ctx'][0] and 'Trip to Mexico City' not in out3['ctx'][0], 'connected AI sees the latest cards', out3['ctx'][0][:900])
+    check('Saved lately' in out3['ctx'][0], 'things saved lately are part of the context', out3['ctx'][0][:900])
 
     # Revoke the connection
     a.goto(BASE + '/#/now'); a.goto(BASE + '/#/connect')
-    det = a.locator('details.conn', has_text='Claude')
-    if not det.evaluate('d => d.open'):
-        det.locator('summary').click()
-    a.wait_for_timeout(1500)  # a sync redraw must not close it
-    check(det.evaluate('d => d.open'), 'an opened connection stays open while syncing')
-    det.locator('button:has-text("Remove connection")').click()
+    a.wait_for_function("() => /read your cards/i.test(document.querySelector('.claude-card .pill-status')?.innerText || '')", timeout=20000)
+    check('read your cards' in a.inner_text('.claude-card .pill-status').lower(), 'Connect shows when Claude last read the cards', a.inner_text('.claude-card .pill-status'))
+    a.goto(BASE + '/#/now')
+    check('read these' in a.inner_text('.topbar .status'), 'home shows when Claude last read the cards', a.inner_text('.topbar .status'))
+    a.goto(BASE + '/#/connect')
+    a.click('summary:has-text("Your other devices")')
+    a.click('.claude-card button:has-text("Remove")')
     a.wait_for_timeout(1500)
     r = requests.post(url, json={'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'}, headers={'MCP-Protocol-Version': '2025-11-25', 'Accept': 'application/json, text/event-stream'}, timeout=10)
     check(r.status_code == 404, 'removed connection stops working', str(r.status_code))
 
     # Delete the synced copy
     a.click('button:has-text("Delete the synced copy")')
-    a.wait_for_selector('button:has-text("Turn on sync")', timeout=20000)
+    a.wait_for_selector('.hero ul.plain', timeout=20000)
     r = requests.post(cap, data={'text': 'after delete'}, timeout=10)
     check(r.status_code == 404, 'capture link dies with the synced copy', str(r.status_code))
     check(len(statements(a)) >= 4, 'cards stay on the device after deleting the synced copy')

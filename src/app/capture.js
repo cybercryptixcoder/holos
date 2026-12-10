@@ -211,19 +211,31 @@ export async function addSuggestion(payload) {
 
 export async function answerCheckin(card, answer) {
   const e = state.entries.get(card.entryId);
-  if (e) {
-    if (card.checkin === 'due') {
-      if (answer === 'done') await updateEntry(e.id, { state: 'done', status: 'history' }, { origin: 'checkin' });
-      else if (answer === 'open') await updateEntry(e.id, { state: 'in_progress', date: null, detail: [e.detail, `was due ${formatShort(e.date)}`].filter(Boolean).join('; ') }, { origin: 'checkin' });
-      else if (answer === 'drop') await updateEntry(e.id, { status: 'archived' }, { origin: 'checkin' });
+  let said = '';
+  if (e && answer !== 'skip') {
+    if (card.checkin === 'pre') {
+      if (answer === 'going') {
+        const x = await updateEntry(e.id, { state: 'planned' }, { origin: 'checkin' });
+        if (x) await putEntry({ ...x, preAsked: true });
+        said = 'Kept. Still going.';
+      } else {
+        await updateEntry(e.id, { status: 'archived' }, { origin: 'checkin' });
+        said = 'Removed. Claude will know you are not going.';
+      }
+    } else if (card.checkin === 'due') {
+      if (answer === 'done') { await updateEntry(e.id, { state: 'done', status: 'history' }, { origin: 'checkin' }); said = 'Marked done.'; }
+      else if (answer === 'open') { await updateEntry(e.id, { state: 'in_progress', date: null, detail: [e.detail, `was due ${formatShort(e.date)}`].filter(Boolean).join('; ') }, { origin: 'checkin' }); said = 'Kept as still open.'; }
+      else if (answer === 'drop') { await updateEntry(e.id, { status: 'archived' }, { origin: 'checkin' }); said = 'Dropped.'; }
     } else if (card.checkin === 'stale') {
       if (answer === 'yes') {
         const x = await updateEntry(e.id, { seen: true }, { origin: 'checkin' });
         if (x) await putEntry({ ...x, checkinAsked: false });
-      } else await updateEntry(e.id, { status: 'history' }, { origin: 'checkin' });
+        said = 'Kept.';
+      } else { await updateEntry(e.id, { status: 'history' }, { origin: 'checkin' }); said = 'Moved to past.'; }
     }
   }
   await removeCard(card.id);
+  return said;
 }
 
 window.addEventListener('online', () => {

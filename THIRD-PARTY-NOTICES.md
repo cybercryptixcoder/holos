@@ -1,13 +1,11 @@
 # Third-party notices
 
-## Bricolage Grotesque (font)
+## Figtree (font)
 
-`dist/assets/fonts/bricolage-grotesque-latin-wght-normal.woff2` is copied at build time from the `@fontsource-variable/bricolage-grotesque` package.
+`dist/assets/fonts/figtree-latin-wght-normal.woff2` is copied at build time from the `@fontsource-variable/figtree` package.
 
-- Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+- Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
 - Licensed under the SIL Open Font License, Version 1.1. The full license ships next to the font as `assets/fonts/OFL.txt`.
-
-The interface text uses the device's own system font.
 
 ## Build and test tools (not shipped)
 

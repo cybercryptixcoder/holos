@@ -5,6 +5,7 @@ import { randomId } from '../../shared/crypto.js';
 import { todayIn, isIsoDate, daysBetween, nextOccurrence } from '../../shared/dates.js';
 import { jaccard, tokenSet, matchScore, clean } from '../../shared/text.js';
 import { PRIVATE_BY_DEFAULT, CATEGORIES } from '../../shared/schema.js';
+import { checkinsToAdd } from '../../shared/checkins.js';
 
 export const tz = (() => {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }
@@ -212,6 +213,12 @@ export async function saveCard(c) {
   emit('cards');
 }
 
+// Picks up cards the service worker added while the app was in the background.
+export async function reloadCards() {
+  state.cards = (await db.all('cards')).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  emit('cards');
+}
+
 export async function removeCard(id) {
   state.cards = state.cards.filter((c) => c.id !== id);
   await db.del('cards', id);
@@ -220,36 +227,27 @@ export async function removeCard(id) {
 
 // ---------- keeping it true ----------
 
-// Moves past dated cards to history and queues at most one check-in a day.
+// Moves past dated cards to history and queues check-ins (see shared/checkins.js).
 export async function sweep() {
   const t = today();
   const changed = [];
-  let wantCheckin = state.settings.lastCheckin !== t;
-  const pendingCheckins = new Set(state.cards.filter((c) => c.kind === 'checkin').map((c) => c.entryId));
-  for (const e of state.entries.values()) {
-    if (e.status !== 'current') continue;
-    if (isIsoDate(e.date) && !e.repeat && (e.endDate || e.date) < t) {
-      const needsAnswer = needsCheckin(e, t);
-      if (needsAnswer && !e.checkinAsked && !pendingCheckins.has(e.id)) {
-        await saveCard({ id: randomId(9), kind: 'checkin', checkin: 'due', entryId: e.id, createdAt: nowIso(), status: 'ready' });
-        changed.push({ ...e, checkinAsked: true });
-      } else if (!needsAnswer || e.checkinAsked) {
-        changed.push({ ...e, status: 'history', updatedAt: nowIso() });
-      }
-    }
+  const add = checkinsToAdd(entriesList(), state.cards, t, state.settings);
+  const asking = new Set(add.map((a) => a.entryId));
+  const pending = new Set(state.cards.filter((c) => c.kind === 'checkin').map((c) => c.entryId));
+  for (const a of add) {
+    await saveCard({ id: randomId(9), kind: 'checkin', checkin: a.checkin, entryId: a.entryId, createdAt: nowIso(), status: 'ready' });
+    const e = state.entries.get(a.entryId);
+    if (a.checkin === 'due' || a.checkin === 'stale') changed.push({ ...e, checkinAsked: true });
+    if (a.checkin === 'stale') await saveSettings({ lastCheckin: t });
   }
-  if (wantCheckin) {
-    const stale = currentEntries()
-      .filter((e) => e.type === 'signal' && !e.checkinAsked && daysBetween(e.lastSeen || e.createdAt.slice(0, 10), t) > 180 && !pendingCheckins.has(e.id))
-      .sort((a, b) => (a.lastSeen || '').localeCompare(b.lastSeen || ''))[0];
-    if (stale) {
-      await saveCard({ id: randomId(9), kind: 'checkin', checkin: 'stale', entryId: stale.id, createdAt: nowIso(), status: 'ready' });
-      changed.push({ ...stale, checkinAsked: true });
-      await saveSettings({ lastCheckin: t });
+  for (const e of state.entries.values()) {
+    if (e.status !== 'current' || asking.has(e.id) || pending.has(e.id)) continue;
+    if (isIsoDate(e.date) && !e.repeat && (e.endDate || e.date) < t && (!needsCheckin(e, t) || e.checkinAsked)) {
+      changed.push({ ...e, status: 'history', updatedAt: nowIso() });
     }
   }
   for (const e of changed) await persist(e);
-  return changed.length;
+  return add.length;
 }
 
 // ---------- views of the data ----------

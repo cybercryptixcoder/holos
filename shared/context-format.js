@@ -94,6 +94,14 @@ export function renderContext(snapshot, { focus = '', today, maxChars = 9000 } =
     lines.push('', 'In progress');
     for (const e of moving.slice(0, 15)) { lines.push(`- ${describeEntry(e, today)}`); used.add(e.id); }
   }
+  // Things the user saved lately (a reel, a link, a photo of lunch): recent enough to matter now.
+  const recent = current
+    .filter((e) => e.type === 'note' && !used.has(e.id) && isIsoDate(String(e.lastSeen || e.updatedAt || '').slice(0, 10)) && daysBetween(String(e.lastSeen || e.updatedAt).slice(0, 10), today) <= 14)
+    .sort((a, b) => String(b.lastSeen || b.updatedAt || '').localeCompare(String(a.lastSeen || a.updatedAt || '')));
+  if (recent.length) {
+    lines.push('', 'Saved lately');
+    for (const e of recent.slice(0, 8)) { lines.push(`- ${describeEntry(e, today)}`); used.add(e.id); }
+  }
   for (const [cat, title] of SECTION_ORDER) {
     const group = current
       .filter((e) => e.category === cat && !used.has(e.id) && e.type !== 'note')

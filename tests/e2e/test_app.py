@@ -33,13 +33,13 @@ def find(pg, pattern):
     return [e for e in entries(pg) if rx.search(e['statement'])]
 
 def wait_ready(pg, timeout=120000):
-    pg.wait_for_function("""() => { const c = document.querySelector('.stack .index-card');
+    pg.wait_for_function("""() => { const c = document.querySelector('.deck .index-card');
         return c && !c.querySelector('.reading'); }""", timeout=timeout)
     pg.wait_for_timeout(250)
-    return pg.inner_text('.stack')
+    return pg.inner_text('.deck')
 
 def first_choice(pg):
-    pg.locator('.stack .card-actions button').first.click()
+    pg.locator('.deck .card-actions button').first.click()
     pg.wait_for_timeout(600)
 
 def capture_text(pg, text):
@@ -81,7 +81,17 @@ with sync_playwright() as p:
 
     pg.goto(BASE + '/')
     pg.wait_for_selector('form.capture')
-    check('welcome=1' in pg.url and pg.locator('.welcome').count() == 1, 'first visit shows the welcome')
+    check(pg.locator('.empty-state').count() == 1, 'first visit shows the empty state')
+    check(pg.locator('nav.tabs').count() == 0 and pg.locator('.menu-btn').count() == 1, 'one screen: no tab bar, a menu button')
+    # Tapping the text box gives no focus ring; keyboard focus still shows one.
+    pg.click('form.capture textarea')
+    check(pg.evaluate("getComputedStyle(document.querySelector('form.capture textarea')).outlineStyle") == 'none', 'no focus ring on tap')
+    pg.keyboard.press('Shift+Tab')
+    ring = pg.evaluate("document.documentElement.classList.contains('kb') && getComputedStyle(document.activeElement).outlineStyle")
+    check(ring == 'solid', 'keyboard focus shows a ring', str(ring))
+    pg.mouse.click(5, 300)
+    sel = pg.evaluate("getComputedStyle(document.body).userSelect || getComputedStyle(document.body).webkitUserSelect")
+    check(sel == 'none', 'app text is not selectable like a web page', sel)
 
     # 1. A typed plan becomes a dated, planned card
     sat = next_weekday(5)
@@ -91,12 +101,12 @@ with sync_playwright() as p:
     pri = [e for e in find(pg, 'Priya') if e.get('date')]
     check(len(pri) == 1 and pri[0].get('date') == sat.isoformat() and pri[0].get('time') == '19:00', 'plan saved with the right date and time', json.dumps(pri)[:300])
     check(pri and pri[0].get('state') == 'planned', 'choosing "Going" marks it planned', pri and pri[0].get('state'))
-    check('Priya' in pg.inner_text('section[aria-labelledby=h-coming]'), 'plan shows under Coming up')
-    check(pg.locator('.welcome').count() == 0, 'welcome goes away once there is a card')
+    check('Priya' in pg.inner_text('.context-list .group[data-cat=plans]'), 'plan shows under Plans and events on the home screen')
+    check(pg.locator('.empty-state').count() == 0, 'empty state goes away once there is a card')
 
     # 2. A screenshot (image) is read
     pg.goto(BASE + '/#/now')
-    pg.set_input_files('form.capture input[type=file]', str(FIX / 'invite.png'))
+    pg.set_input_files('form.capture input[type=file] >> nth=0', str(FIX / 'invite.png'))
     pg.wait_for_selector('.thumb img')
     pg.click('form.capture button[type=submit]')
     text = wait_ready(pg)
@@ -120,38 +130,68 @@ with sync_playwright() as p:
     first_choice(pg)
     sig = [e for e in entries(pg) if e['type'] == 'signal']
     check(len(sig) >= 1, 'interest saved as a signal', text[:200])
-    check(re.search('boulder', pg.inner_text('section[aria-labelledby=h-into]'), re.I), 'signal shows under Lately into')
+    check(re.search('boulder', pg.inner_text('.context-list .group[data-cat=interests]'), re.I), 'signal shows under Interests')
 
     # 5. A link is read (unfurled where the site allows it)
     text = capture_text(pg, 'https://en.wikipedia.org/wiki/Bouldering')
     check(len(text) > 20, 'link is read', text[:200])
-    pg.locator('.stack .card-actions button').first.click()
+    pg.locator('.deck .card-actions button').first.click()
     pg.wait_for_timeout(500)
 
     # 6. A due planned card gets a check-in, and "Done" files it to history
-    pg.goto(BASE + '/#/cards')
-    pg.click('button:has-text("New card")')
+    pg.goto(BASE + '/#/now')
+    pg.click('.menu-btn')
+    pg.wait_for_selector('h1:has-text("Settings")')
+    pg.click('button:has-text("Write a card yourself")')
     pg.wait_for_selector('dialog.sheet[open]')
     pg.locator('dialog.sheet').get_by_label('What should AIs know?').fill('Submit CMPSC 465 homework 7')
     pg.locator('dialog.sheet [role=radiogroup][aria-label=Category] label', has_text='Work and school').click()
     pg.locator('dialog.sheet').get_by_label('Date', exact=True).fill((today - datetime.timedelta(days=1)).isoformat())
+    check(pg.locator('dialog.sheet .sheet-more').get_attribute('open') is None, 'rare fields are folded under More')
+    pg.click('dialog.sheet .sheet-more summary')
     pg.locator('dialog.sheet [role=radiogroup][aria-label=State] label', has_text='Planned').click()
     pg.click('dialog.sheet button[type=submit]')
     pg.wait_for_timeout(400)
     check(len(find(pg, 'homework 7')) == 1, 'card written by hand is saved')
     pg.goto(BASE + '/#/now')
     pg.reload()
-    pg.wait_for_selector('.stack .index-card', timeout=10000)
-    text = pg.inner_text('.stack')
-    check('Was due' in text and 'homework 7' in text, 'past-due plan asks a check-in', text[:200])
-    pg.click('.stack button:has-text("Done")')
+    pg.wait_for_selector('.deck .index-card', timeout=10000)
+    text = pg.inner_text('.deck')
+    check('Did it happen' in text and 'homework 7' in text, 'past-due plan asks a check-in', text[:200])
+    pg.click('.deck button:has-text("Done")')
     pg.wait_for_timeout(400)
     hw = find(pg, 'homework 7')
     check(hw and hw[0]['state'] == 'done' and hw[0]['status'] == 'history', 'check-in answer files it as done', json.dumps(hw)[:200])
 
+    # 6b. A plan coming up in a few days, written down a while ago, asks "Still going?"
+    soon = (today + datetime.timedelta(days=3)).isoformat()
+    old = (datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=9)).isoformat()[:19] + 'Z'
+    for sid, st in [('pretest1', 'Jazz night at the State Theatre'), ('pretest2', 'Pottery class with Mira')]:
+        pg.evaluate("""(e) => new Promise((res) => { const q = indexedDB.open('holos'); q.onsuccess = () => {
+          const tx = q.result.transaction('entries', 'readwrite'); tx.objectStore('entries').put(e); tx.oncomplete = () => { q.result.close(); res(); }; }; })""",
+          {'id': sid, 'type': 'fact', 'category': 'plans', 'statement': st, 'detail': '', 'date': soon, 'time': '19:00', 'endDate': None, 'repeat': None,
+           'state': None, 'tags': [], 'private': False, 'status': 'current', 'count': 1, 'lastSeen': old[:10], 'sourceIds': [], 'createdAt': old, 'updatedAt': old, 'versions': [], 'origin': 'manual'})
+    pg.reload()
+    pg.wait_for_function("() => /Still going/.test(document.querySelector('.deck')?.innerText || '')", timeout=10000)
+    for _ in range(2):
+        text = pg.inner_text('.deck')
+        if 'Jazz' in text:
+            pg.click('.deck button:has-text("Still going")')
+        else:
+            pg.click('.deck button:has-text("Not anymore")')
+        pg.wait_for_timeout(500)
+    jazz = [e for e in entries(pg) if e['id'] == 'pretest1'][0]
+    pot = [e for e in entries(pg) if e['id'] == 'pretest2'][0]
+    check(jazz['state'] == 'planned' and jazz.get('preAsked') and jazz['status'] == 'current', '"Still going" keeps the plan and asks no more', json.dumps(jazz)[:200])
+    check(pot['status'] == 'archived', '"Not anymore" takes the plan out of your context', pot['status'])
+    pg.reload()
+    pg.wait_for_timeout(800)
+    check('Jazz' not in pg.inner_text('.deck') and 'Pottery' not in pg.inner_text('.deck'), 'answered check-ins are not asked again')
+    check('Pottery' not in pg.inner_text('.context-list'), 'a plan you dropped leaves the list')
+
     # 7. Edit a card: rename, make private, see versions
-    pg.goto(BASE + '/#/cards')
-    pg.locator('.card-list .row', has_text=re.compile('boulder', re.I)).first.click()
+    pg.goto(BASE + '/#/now')
+    pg.locator('.context-list .row', has_text=re.compile('boulder', re.I)).first.click()
     pg.wait_for_selector('dialog.sheet[open]')
     pg.locator('dialog.sheet').get_by_label('What should AIs know?').fill('Getting into bouldering')
     pg.locator('dialog.sheet input.switch').check()
@@ -159,25 +199,22 @@ with sync_playwright() as p:
     pg.wait_for_timeout(400)
     b = find(pg, 'Getting into bouldering')
     check(b and b[0]['private'] and len(b[0].get('versions') or []) >= 1, 'edit saved, marked private, version recorded', json.dumps(b)[:300])
-    pg.click('.filter:has-text("Private")')
-    check('Getting into bouldering' in pg.inner_text('.card-list'), 'Private filter shows the private card')
-    pg.fill('input[type=search]', 'priya')
-    pg.click('.filter:has-text("Current")')
+    check(pg.locator('.context-list .row', has_text='Getting into bouldering').locator('svg[aria-label=Private]').count() == 1, 'private card shows a lock')
+    pg.fill('.context input[type=search]', 'priya')
     pg.wait_for_timeout(200)
-    check('Priya' in pg.inner_text('.card-list') and 'bouldering' not in pg.inner_text('.card-list'), 'search filters the list')
+    check('Priya' in pg.inner_text('.context-list') and 'bouldering' not in pg.inner_text('.context-list'), 'search filters the list')
+    pg.fill('.context input[type=search]', '')
 
-    # 8. Brief for a task, and the standing profile
-    pg.goto(BASE + '/#/brief')
-    pg.get_by_label('What are you about to do?').fill('Plan my weekend')
-    pg.click('button:has-text("Write brief")')
-    pg.wait_for_selector('.brief-card', timeout=90000)
-    brief = pg.inner_text('.brief-out')
-    check(re.search('priya', brief, re.I), 'brief mentions the relevant plan', brief[:300])
-    check('bouldering' not in brief.lower(), 'brief leaves out the private card')
-    pg.click('button:has-text("Write my standing profile")')
-    pg.wait_for_function("() => [...document.querySelectorAll('.brief-card')].length >= 2", timeout=90000)
-    prof = pg.locator('.brief-card').nth(1).inner_text()
-    check(40 < len(prof) <= 1500, 'standing profile written within the size limit', str(len(prof)))
+    # 8. Copy all my cards: plain text for any AI, private cards left out
+    ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE)
+    pg.click('.menu-btn')
+    pg.click('button:has-text("Copy all my cards")')
+    pg.wait_for_timeout(400)
+    copied = pg.evaluate('navigator.clipboard.readText()')
+    check('Priya' in copied and 'Getting into bouldering' not in copied, 'copy-all has the cards without the private one', copied[:200])
+    pg.click('.back-btn')
+    pg.wait_for_selector('form.capture')
+    check(pg.url.endswith('#/now'), 'Back returns to the home screen', pg.url)
 
     # 9. Onboarding: paste from an AI's memory
     pg.goto(BASE + '/#/import')
@@ -194,8 +231,7 @@ with sync_playwright() as p:
     pg.wait_for_selector('h1:has-text("kept")', timeout=20000)
     n1 = len(entries(pg))
     check(n1 > n0 + 5, 'kept cards are saved', f'{n0} -> {n1}')
-    pg.wait_for_selector('.brief-card', timeout=90000)
-    check(len(pg.inner_text('.brief-card')) > 40, 'onboarding ends with a standing profile')
+    check(pg.locator('a:has-text("Done")').count() == 1, 'onboarding ends with a way back home')
 
     # 10. Onboarding: a WhatsApp chat-with-yourself export (zip)
     tmp = pathlib.Path(tempfile.mkdtemp())
@@ -245,7 +281,7 @@ with sync_playwright() as p:
     check(imgs >= 1, 'restored items keep their screenshots', str(imgs))
 
     # 12. Accessible names and console
-    for r in ['now', 'cards', 'brief', 'connect', 'import', 'settings']:
+    for r in ['now', 'connect', 'import', 'settings']:
         pg.goto(f'{BASE}/#/{r}')
         pg.wait_for_timeout(500)
         pg.screenshot(path=str(OUT / f'{TAG}-full-{r}.png'), full_page=True)

@@ -1,10 +1,9 @@
-import { state, saveSettings, briefable, today } from '../store.js';
+import { state, saveSettings, today } from '../store.js';
 import * as api from '../api.js';
 import { parseFiles } from '../importers/detect.js';
 import { parseMemoryPaste } from '../importers/parsers.js';
 import { readSource, estimate, saveCandidates, loadCandidates, keepCandidates, dropCandidates } from '../onboard.js';
-import { h, mount, button, toast, copyText, icon, dots } from './dom.js';
-import { renderMd } from './brief.js';
+import { h, mount, button, toast, copyText, icon, dots, pageHead } from './dom.js';
 import { openSheet } from './sheet.js';
 import { CATEGORY_LABELS, CATEGORIES } from '../../../shared/schema.js';
 import { formatDate, formatTime } from '../../../shared/dates.js';
@@ -28,7 +27,7 @@ export function unmount() {
 }
 
 function page(...kids) {
-  mount(root, h('div', { class: 'page narrow' }, ...kids));
+  mount(root, h('div', { class: 'page narrow' }, pageHead(''), ...kids));
 }
 
 function start() {
@@ -212,19 +211,12 @@ function review(cands) {
       keep));
 }
 
-async function done(n) {
-  const out = h('div', { 'aria-live': 'polite' }, h('p', { class: 'reading' }, dots(), 'Writing what any AI will now know about you…'));
+function done(n) {
   page(
     h('h1', { text: `${n} card${n === 1 ? '' : 's'} kept` }),
-    h('p', { class: 'lede', text: 'This is the standing profile any AI can get from your cards right now:' }),
-    out,
+    h('p', { class: 'lede', text: state.config.sync ? 'They are on your home screen now. Connect Claude and it can read them in any chat.' : 'They are on your home screen now.' }),
     h('div', { class: 'card-actions' },
-      h('a', { href: '#/now', class: 'btn btn-primary' }, 'See Now'),
-      h('a', { href: '#/connect', class: 'btn' }, 'Connect an AI'),
+      h('a', { href: '#/now', class: 'btn btn-primary' }, 'Done'),
+      state.config.sync ? h('a', { href: '#/connect', class: 'btn' }, 'Connect Claude') : null,
       button('Import more', start, { class: 'btn btn-quiet' })));
-  const entries = briefable();
-  if (!entries.length || !state.config.ai) return mount(out);
-  const res = await api.profile(entries);
-  if (res.ok && res.data.profile) mount(out, h('article', { class: 'index-card brief-card' }, renderMd(res.data.profile)));
-  else mount(out);
 }

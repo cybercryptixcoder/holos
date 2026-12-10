@@ -1,32 +1,48 @@
+// Home: the only everyday screen. Cards waiting for a yes, everything Holos knows, and a way to add more.
 import * as db from '../db.js';
-import { state, on, emit, upcomingEntries, inMotionEntries, signalEntries, today, saveSettings } from '../store.js';
+import { state, on, today, saveSettings, entriesList } from '../store.js';
 import { addCapture, resolveCapture, retryCard, answerCheckin } from '../capture.js';
+import * as sync from '../sync.js';
+import * as notify from '../notify.js';
+import { go } from '../nav.js';
 import { h, mount, icon, button, toast, relTime, dots, tap } from './dom.js';
 import { openSheet } from './sheet.js';
 import { ring, ringCounts, setRing } from './ring.js';
-import { CATEGORY_LABELS, STATE_LABELS } from '../../../shared/schema.js';
-import { formatDate, formatTime, bucketFor, isIsoDate, daysBetween, weekdayLong } from '../../../shared/dates.js';
+import { CATEGORIES, CATEGORY_LABELS, STATE_LABELS } from '../../../shared/schema.js';
+import { formatDate, formatShort, formatTime, nextOccurrence } from '../../../shared/dates.js';
+import { matchScore } from '../../../shared/text.js';
+import { checkinText } from '../../../shared/checkins.js';
 
 let off = null;
-let deckEl, sectionsEl, headEl, headRing;
+let topEl, topRing, deckEl, listEl, searchEl, countEl;
 let attached = [];
 const objectUrls = new Map();
+const ui = { q: '', open: new Set(), past: false };
+const PER_GROUP = 5;
+// What changes most comes first.
+const LIST_ORDER = ['plans', 'work', 'projects', 'people', 'about', 'interests', 'preferences', 'ideas', 'health', 'money', 'other'];
 
 export function render(container, query) {
   attached = [];
   container.classList.add('has-composer');
-  headEl = h('header', { class: 'today-head' });
-  deckEl = h('section', { class: 'deck stack', 'aria-label': 'To confirm' });
-  sectionsEl = h('div', { class: 'now-sections' });
-  mount(container, headEl, deckEl, sectionsEl, composer());
+  topEl = h('header', { class: 'topbar' });
+  topRing = null;
+  deckEl = h('section', { class: 'deck', 'aria-label': 'To confirm' });
+  listEl = h('div', { class: 'context-list' });
+  searchEl = searchField();
+  countEl = h('span', { class: 'muted' });
+  const head = h('div', { class: 'context-head' }, h('h2', { text: 'Your context' }), countEl);
+  mount(container, topEl, deckEl, h('section', { class: 'context', 'aria-label': 'Your context' }, head, searchEl, listEl), composer());
   if (query.get('share') === 'retry') toast('Sharing needs Holos to be open once first. Try sharing again.');
+  if (query.get('search') === '1') queueMicrotask(() => { searchEl.hidden = false; searchEl.querySelector('input').focus(); });
   if (query.get('compose') === '1') queueMicrotask(() => { const ta = container.querySelector('form.capture textarea'); if (ta) ta.focus(); });
-  drawHead();
-  drawDeck(query.get('welcome') === '1');
-  drawSections();
+  drawTop();
+  drawDeck();
+  drawList();
   off = on((topic) => {
-    if (topic === 'cards' || topic === 'card-ready' || topic === 'installable') drawDeck(false);
-    if (topic === 'entries') { drawSections(); drawHead(); drawDeck(false); }
+    if (topic === 'cards' || topic === 'card-ready' || topic === 'installable') drawDeck();
+    if (topic === 'entries') { drawList(); drawTop(); drawDeck(); }
+    if (topic === 'sync') drawTop();
   });
 }
 
@@ -36,46 +52,60 @@ export function unmount() {
   objectUrls.clear();
 }
 
-// ---------- header: the date, a one-line summary, and your ring ----------
+// ---------- top: your ring, and whether Claude can see your cards ----------
 
-function drawHead() {
-  const t = today();
+function connectionLine() {
+  if (!state.config.sync) return { text: 'Kept on this phone', live: false };
+  const readers = sync.isOn() ? sync.sync.connections.filter((c) => c.perms && c.perms.read && !c.missing) : [];
+  if (!readers.length) return { text: "Claude can't see these yet", live: false };
+  const last = readers.filter((c) => c.lastUsedAt).sort((a, b) => String(b.lastUsedAt).localeCompare(String(a.lastUsedAt)))[0];
+  if (!last) return { text: `Connected to ${readers[0].name}, not read yet`, live: true };
+  return { text: `${last.name} read these ${relTime(last.lastUsedAt)}`, live: true };
+}
+
+function drawTop() {
   const counts = ringCounts(state.entries.values());
-  const soon = upcomingEntries(7).length;
-  const total = [...counts.values()].reduce((a, b) => a + b, 0);
-  const summary = !total ? 'Nothing here yet.' : soon ? `${soon} ${soon === 1 ? 'thing' : 'things'} in the next 7 days.` : 'Nothing dated in the next 7 days.';
-  if (headRing && headEl.contains(headRing)) {
-    setRing(headRing, counts);
-    headEl.querySelector('.summary').textContent = summary;
-    return;
-  }
-  headRing = ring(counts, { size: 64, stroke: 7, center: true });
-  const d = new Date(`${t}T12:00:00`);
-  mount(headEl,
-    h('h1', { class: 'today-date' },
-      h('span', { class: 'dow', text: weekdayLong(t) }),
-      h('span', { class: 'md', text: d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) }),
-      h('p', { class: 'summary', text: summary })),
-    h('div', { class: 'head-actions' },
-      h('a', { href: '#/cards', class: 'ring-link', 'aria-label': 'Your cards' }, headRing),
-      h('a', { href: '#/settings', class: 'icon-btn', 'aria-label': 'Settings' }, icon('settings'))));
+  const line = connectionLine();
+  if (!topRing) {
+    topRing = ring(counts, { size: 44, stroke: 6 });
+    mount(topEl,
+      h('div', { class: 'brand' }, topRing,
+        h('div', { class: 'brand-text' },
+          h('h1', { text: 'Holos' }),
+          h('button', { type: 'button', class: 'status', onclick: () => go('#/connect') }, h('span', { class: 'live-dot', 'aria-hidden': 'true' }), h('span', { class: 'status-text' })))),
+      h('button', { type: 'button', class: 'icon-btn round menu-btn', 'aria-label': 'Menu', onclick: () => go('#/settings') }, icon('menu')));
+  } else setRing(topRing, counts);
+  const status = topEl.querySelector('.status');
+  status.classList.toggle('live', line.live);
+  status.querySelector('.status-text').textContent = line.text;
 }
 
 // ---------- composer ----------
 
 function composer() {
-  const ta = h('textarea', { rows: 1, placeholder: 'Add a thought, link or photo', 'aria-label': 'Something to add', maxlength: 20000, enterkeyhint: 'send' });
-  const thumbs = h('div', { class: 'attachments', hidden: true });
-  const note = h('input', { type: 'text', class: 'note-input', placeholder: 'Add a note, e.g. "I\'m going"', 'aria-label': 'Note about the attachment', maxlength: 600, hidden: true });
-  const gallery = h('input', { type: 'file', multiple: true, accept: 'image/*,.txt,.md,text/plain', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
-  const camera = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
-  const send = h('button', { type: 'submit', class: 'send', 'aria-label': 'Add' }, icon('send'));
   const coarse = matchMedia('(pointer: coarse)').matches;
+  const ta = h('textarea', { rows: 1, placeholder: 'Add something', 'aria-label': 'Something to add', maxlength: 20000, enterkeyhint: 'send' });
+  const thumbs = h('div', { class: 'attachments', hidden: true });
+  const note = h('input', { type: 'text', class: 'note-input', placeholder: 'Add a note, like "I\'m going"', 'aria-label': 'Note about the photo', maxlength: 600, hidden: true });
+  // Photos only on phones, so Android opens its photo picker rather than a file browser.
+  const photos = h('input', { type: 'file', multiple: true, accept: coarse ? 'image/*' : 'image/*,.txt,.md,text/plain', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
+  const camera = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
+  // On a phone the right-hand button is the camera until there is something to send.
+  const action = h('button', { type: 'submit', class: 'send' });
+  let cameraMode = false;
 
   const grow = () => {
     ta.style.height = 'auto';
     ta.style.height = Math.min(ta.scrollHeight, 160) + 'px';
-    send.disabled = !ta.value.trim() && !attached.length;
+    const has = !!ta.value.trim() || attached.length > 0;
+    const nextMode = coarse && !has;
+    if (nextMode !== cameraMode || !action.firstChild) {
+      cameraMode = nextMode;
+      mount(action, icon(cameraMode ? 'camera' : 'send'));
+      action.setAttribute('aria-label', cameraMode ? 'Take a photo' : 'Add');
+      action.classList.toggle('as-camera', cameraMode);
+    }
+    action.disabled = !cameraMode && !has;
   };
   const urlFor = (f) => {
     if (!objectUrls.has(f)) objectUrls.set(f, URL.createObjectURL(f));
@@ -84,7 +114,7 @@ function composer() {
   const refresh = () => {
     mount(thumbs, attached.map((f, i) =>
       h('div', { class: 'thumb' },
-        /^image\//.test(f.type) ? h('img', { src: urlFor(f), alt: f.name || 'Attached image' }) : h('div', { class: 'file', text: f.name || 'file' }),
+        /^image\//.test(f.type) ? h('img', { src: urlFor(f), alt: f.name || 'Attached photo' }) : h('div', { class: 'file', text: f.name || 'file' }),
         h('button', { type: 'button', class: 'x', 'aria-label': `Remove ${f.name || 'attachment'}`, onclick: () => { attached.splice(i, 1); refresh(); } }, icon('close')))));
     thumbs.hidden = !attached.length;
     note.hidden = !attached.length;
@@ -94,7 +124,7 @@ function composer() {
     for (const f of list) if (f && f.size < 25_000_000) attached.push(f);
     refresh();
   };
-  for (const input of [gallery, camera]) input.addEventListener('change', () => { addFiles(input.files); input.value = ''; });
+  for (const input of [photos, camera]) input.addEventListener('change', () => { addFiles(input.files); input.value = ''; });
   ta.addEventListener('input', grow);
   ta.addEventListener('paste', (e) => {
     const files = [...(e.clipboardData ? e.clipboardData.files : [])];
@@ -109,18 +139,22 @@ function composer() {
       form.requestSubmit();
     }
   });
+  action.addEventListener('click', (e) => {
+    if (!cameraMode) return;
+    e.preventDefault();
+    camera.click();
+  });
 
   const aiOff = !state.config.ai || state.settings.aiReading === false;
   const form = h('form', { class: 'capture', 'aria-label': 'Add something' },
-    aiOff ? h('p', { class: 'capture-note', text: 'AI reading is off. You write the card yourself.' }) : null,
+    aiOff ? h('p', { class: 'capture-note', text: 'AI reading is off. You write each card yourself.' }) : null,
     thumbs,
     h('div', { class: 'capture-row' },
-      button('Add a photo or file', () => gallery.click(), { class: 'icon-btn', icon: 'image', iconOnly: true }),
-      coarse ? button('Take a photo', () => camera.click(), { class: 'icon-btn', icon: 'camera', iconOnly: true }) : null,
+      button(coarse ? 'Add photos' : 'Add photos or a file', () => photos.click(), { class: 'icon-btn', icon: 'image', iconOnly: true }),
       ta,
-      send),
+      action),
     note,
-    gallery, camera);
+    photos, camera);
 
   ['dragenter', 'dragover'].forEach((t) => form.addEventListener(t, (e) => { e.preventDefault(); form.classList.add('drop'); }));
   ['dragleave', 'drop'].forEach((t) => form.addEventListener(t, (e) => { e.preventDefault(); form.classList.remove('drop'); }));
@@ -137,7 +171,7 @@ function composer() {
     e.preventDefault();
     const text = ta.value.trim();
     if (!text && !attached.length) return ta.focus();
-    send.disabled = true;
+    action.disabled = true;
     tap();
     try {
       if (attached.length) {
@@ -162,47 +196,41 @@ function composer() {
 // ---------- the deck ----------
 
 let drawSeq = 0;
-async function drawDeck(welcome) {
+async function drawDeck() {
   const seq = ++drawSeq;
   const cards = state.cards;
-  const empty = state.entries.size === 0 && !cards.length;
   if (!cards.length) {
-    const intro = empty || welcome ? introCard() : installCard();
-    if (seq === drawSeq) mount(deckEl, intro ? h('div', { class: 'deck-stage' }, intro) : null);
+    const extra = installCard();
+    if (seq === drawSeq) mount(deckEl, extra ? h('div', { class: 'deck-stage' }, extra) : null);
+    deckEl.hidden = !extra;
     return;
   }
   const node = await cardNode(cards[0]);
   if (seq !== drawSeq) return;
+  deckEl.hidden = false;
   mount(deckEl,
     h('div', { class: 'deck-meta' },
       h('span', { text: 'To confirm' }),
       h('span', { class: 'count', text: cards.length > 1 ? `1 of ${cards.length}` : '' })),
     h('div', { class: 'deck-stage', 'data-depth': String(Math.min(cards.length, 3)) }, node));
-}
-
-function introCard() {
-  return h('article', { class: 'deck-card intro welcome' },
-    h('h2', { text: 'Start with what is already known about you' }),
-    h('p', { text: 'Paste what ChatGPT, Claude or Gemini remembers about you, or drop in the notes you send yourself. You check every card before it is kept.' }),
-    h('div', { class: 'card-actions' },
-      h('a', { href: '#/import', class: 'btn btn-primary' }, 'Bring in what you have'),
-      h('span', { class: 'muted small', text: 'Or add anything below.' })));
+  const checkins = cards.filter((c) => c.kind === 'checkin').map((c) => c.id);
+  if (checkins.length && document.visibilityState === 'visible') notify.seen(checkins).catch(() => {});
 }
 
 function installCard() {
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (!window.__installPrompt || standalone || state.settings.installDismissed) return null;
+  if (!window.__installPrompt || standalone || state.settings.installDismissed || !state.entries.size) return null;
   return h('article', { class: 'deck-card intro' },
-    h('h2', { text: 'Put Holos on your home screen' }),
-    h('p', { text: 'It opens like an app, works offline, and shows up in your share sheet.' }),
+    h('h2', { text: 'Put Holos in your share sheet' }),
+    h('p', { text: 'Install it and you can share photos, links and screenshots to it from any app.' }),
     h('div', { class: 'card-actions' },
       button('Install', async () => {
         const p = window.__installPrompt;
         window.__installPrompt = null;
         if (p) { p.prompt(); await p.userChoice.catch(() => {}); }
-        drawDeck(false);
+        drawDeck();
       }, { class: 'btn btn-primary', icon: 'install' }),
-      button('Not now', async () => { await saveSettings({ installDismissed: true }); drawDeck(false); }, { class: 'btn btn-quiet' })));
+      button('Not now', async () => { await saveSettings({ installDismissed: true }); drawDeck(); }, { class: 'btn btn-quiet' })));
 }
 
 // Where a card came from, in a few words: "A screenshot or photo from your share sheet".
@@ -330,18 +358,19 @@ async function cardNode(card) {
   const discardBtn = button('Discard', discard, { class: 'btn btn-quiet' });
 
   if (card.kind === 'checkin') {
-    const e = state.entries.get(card.entryId);
-    if (!e) { answerCheckin(card, 'skip'); return h('div'); }
-    const body = h('div', { class: 'proposal', 'data-cat': e.category }, catTag(e.category), h('p', { class: 'statement', text: e.statement }));
-    if (card.checkin === 'due') {
-      body.append(h('p', { class: 'question', text: `This was due ${formatDate(e.date, today())}. Is it done?` }));
-      const node = wrap(body, [button('Done', () => answerCheckin(card, 'done'), { class: 'btn btn-primary' }), button('Still open', () => answerCheckin(card, 'open'), { class: 'btn' }), button('Drop it', () => answerCheckin(card, 'drop'), { class: 'btn btn-quiet' })]);
-      node.querySelector('.card-source').textContent = `Was due ${formatDate(e.date, today())}`;
-      return swipeable(node, { right: () => answerCheckin(card, 'done'), rightLabel: 'Done' });
-    }
-    body.append(h('p', { class: 'question', text: "You haven't added anything about this in a while. Still true?" }));
-    return swipeable(wrap(body, [button('Yes', () => answerCheckin(card, 'yes'), { class: 'btn btn-primary' }), button('Not anymore', () => answerCheckin(card, 'no'), { class: 'btn' })]),
-      { right: () => answerCheckin(card, 'yes'), rightLabel: 'Still true' });
+    // Only drop a check-in when its card is really gone, not just missing from what this tab loaded.
+    const e = state.entries.get(card.entryId) || await db.get('entries', card.entryId);
+    if (!e || e.deleted) { answerCheckin(card, 'skip'); return h('div'); }
+    const words = checkinText(card.checkin, e, today());
+    const answer = async (a) => { const said = await answerCheckin(card, a); if (said) toast(said); };
+    const body = h('div', { class: 'proposal', 'data-cat': e.category }, h('p', { class: 'statement', text: e.statement }), h('p', { class: 'question', text: words.question }));
+    const btns = words.answers.map(([a, label], i) => button(label, () => answer(a), { class: i === 0 ? 'btn btn-primary' : 'btn' }));
+    if (card.checkin === 'due') btns.push(button('Drop it', () => answer('drop'), { class: 'btn btn-quiet' }));
+    const node = wrap(body, btns);
+    node.dataset.cat = e.category;
+    mount(node.querySelector('.card-top'), catTag(e.category), h('p', { class: 'card-source', text: 'Check-in' }));
+    const [yes, no] = words.answers;
+    return swipeable(node, { right: () => answer(yes[0]), rightLabel: yes[1], left: card.checkin === 'due' ? null : () => answer(no[0]), leftLabel: no[1] });
   }
 
   if (card.status === 'reading' || card.status === 'queued') {
@@ -410,54 +439,85 @@ async function cardNode(card) {
   });
 }
 
-// ---------- coming up, in motion, lately into ----------
+// ---------- everything Holos knows, in one list ----------
 
-function entryRow(e, when) {
+function searchField() {
+  const input = h('input', { type: 'search', placeholder: 'Search', 'aria-label': 'Search your cards', value: ui.q, enterkeyhint: 'search', autocomplete: 'off' });
+  input.addEventListener('input', () => { ui.q = input.value; drawList(); });
+  return h('div', { class: 'search' }, icon('search'), input);
+}
+
+function sortGroup(g) {
   const t = today();
-  const meta = [e.time ? formatTime(e.time) : '', e.endDate && e.endDate !== e.date ? `to ${formatDate(e.endDate, t)}` : '', e.repeat ? `every ${e.repeat.replace('ly', '').replace('dai', 'day')}` : '', e.state === 'tentative' ? 'maybe' : '', !when && e.state ? STATE_LABELS[e.state] : ''].filter(Boolean).join(', ');
+  return [...g].sort((a, b) => {
+    const da = a.date ? (a.repeat ? nextOccurrence(a, t) : a.date) : '';
+    const db = b.date ? (b.repeat ? nextOccurrence(b, t) : b.date) : '';
+    if (da && db) return a.status === 'history' ? db.localeCompare(da) : da.localeCompare(db);
+    if (da || db) return da ? -1 : 1;
+    return (b.count || 1) - (a.count || 1) || String(b.updatedAt).localeCompare(String(a.updatedAt));
+  });
+}
+
+// One card in the list: its line, a few words of detail, and its date in a pill.
+function row(e) {
+  const t = today();
+  const meta = [];
+  const when = e.repeat ? nextOccurrence(e, t) : e.date;
+  if (when) {
+    if (e.time) meta.push(formatTime(e.time));
+    if (e.endDate && e.endDate !== e.date) meta.push(`to ${formatDate(e.endDate, t)}`);
+    if (e.repeat) meta.push(`every ${e.repeat === 'yearly' ? 'year' : e.repeat === 'monthly' ? 'month' : 'week'}`);
+  }
+  if (e.state && e.state !== 'planned') meta.push(STATE_LABELS[e.state]);
+  if (e.type === 'signal' && e.count > 1) meta.push(`noted ${e.count} times`);
+  if (e.status === 'history') meta.push('past');
+  const pill = when ? (when === t ? 'Today' : when.slice(0, 4) === t.slice(0, 4) ? formatShort(when) : formatDate(when, t).split(', ').slice(1).join(', ')) : '';
   return h('li', { 'data-cat': e.category },
     h('button', { type: 'button', class: 'row', onclick: () => openSheet({ entry: e }) },
-      when ? h('span', { class: 'row-date' }, h('span', { class: 'dow', text: formatDate(when, t).split(',')[0] }), h('span', { class: 'day', text: String(+when.slice(8, 10)) })) : null,
       h('span', { class: 'row-bar', 'aria-hidden': 'true' }),
-      h('span', { class: 'row-main' },
-        h('span', { class: 'row-text', text: e.statement }),
-        meta ? h('span', { class: 'row-meta', text: meta }) : null),
-      e.private ? icon('lock', 'Private') : null));
+      h('span', { class: 'row-main' }, h('span', { class: 'row-text', text: e.statement }), meta.length ? h('span', { class: 'row-meta', text: meta.join(', ') }) : null),
+      e.private ? icon('lock', 'Private') : null,
+      pill ? h('span', { class: 'date-pill', text: pill }) : null));
 }
 
-function drawSections() {
-  const t = today();
-  if (!state.entries.size) return mount(sectionsEl);
-  const up = upcomingEntries(90);
-  const groups = new Map();
-  for (const { e, when } of up) {
-    const b = bucketFor(when, t);
-    if (!groups.has(b)) groups.set(b, []);
-    groups.get(b).push([e, when]);
+function group(key, label, items, cat) {
+  const open = ui.open.has(key);
+  const shown = open ? items : items.slice(0, PER_GROUP);
+  const more = items.length - shown.length;
+  return h('section', { class: 'group', 'data-cat': cat },
+    h('h2', { class: 'group-title' }, h('span', { class: 'dot', 'aria-hidden': 'true' }), label, h('span', { class: 'count', text: String(items.length) })),
+    h('ul', { class: 'rows' }, shown.map(row)),
+    more > 0 ? h('button', { type: 'button', class: 'more', onclick: () => { ui.open.add(key); drawList(); } }, `Show ${more} more`) : null);
+}
+
+function emptyState() {
+  return h('div', { class: 'empty-state' },
+    h('h2', { text: 'Nothing here yet' }),
+    h('p', { text: 'Share a photo, link or screenshot to Holos from any app, or type below. You check each card before any AI can see it.' }),
+    h('div', { class: 'card-actions' },
+      h('a', { href: '#/import', class: 'btn btn-primary' }, 'Bring in what another AI knows'),
+      state.config.sync ? h('a', { href: '#/connect', class: 'btn' }, 'Connect Claude') : null));
+}
+
+function drawList() {
+  const all = entriesList().filter((e) => e.status !== 'archived');
+  const live = all.filter((e) => e.status === 'current').length;
+  countEl.textContent = live ? `${live} card${live === 1 ? '' : 's'}` : '';
+  countEl.parentElement.hidden = !all.length;
+  searchEl.hidden = all.length < 4 && !ui.q;
+  if (!all.length) return mount(listEl, emptyState());
+  if (ui.q.trim()) {
+    const hits = all.map((e) => [matchScore(e, ui.q), e]).filter(([sc]) => sc > 0.15).sort((a, b) => b[0] - a[0]).map(([, e]) => e);
+    return mount(listEl, hits.length ? h('ul', { class: 'rows results' }, hits.slice(0, 60).map(row)) : h('p', { class: 'empty', text: 'Nothing matches.' }));
   }
-  const coming = h('section', { class: 'section', 'aria-labelledby': 'h-coming' },
-    h('h2', { id: 'h-coming', class: 'section-title', text: 'Coming up' }),
-    up.length
-      ? [...groups.entries()].map(([label, rows]) => h('div', { class: 'bucket' },
-          h('h3', { class: `bucket-title${label === 'Today' ? ' today' : ''}`, text: label }),
-          h('ul', { class: 'rows' }, rows.map(([e, when]) => entryRow(e, when)))))
-      : h('p', { class: 'empty', text: 'Nothing with a date yet. Add an invite or a deadline and it shows up here.' }));
-
-  const moving = inMotionEntries();
-  const motion = moving.length ? h('section', { class: 'section', 'aria-labelledby': 'h-motion' },
-    h('h2', { id: 'h-motion', class: 'section-title', text: 'In motion' }),
-    h('ul', { class: 'rows' }, moving.slice(0, 12).map((e) => entryRow(e)))) : null;
-
-  const sig = signalEntries();
-  const into = sig.length ? h('section', { class: 'section', 'aria-labelledby': 'h-into' },
-    h('h2', { id: 'h-into', class: 'section-title', text: 'Lately into' }),
-    h('ul', { class: 'signals' }, sig.slice(0, 14).map((e) =>
-      h('li', { 'data-cat': e.category }, h('button', { type: 'button', class: 'signal', onclick: () => openSheet({ entry: e }), title: e.count > 1 ? `Noted ${e.count} times` : 'Noted once' },
-        h('span', { class: 'dot', 'aria-hidden': 'true' }),
-        h('span', { text: e.statement }),
-        e.count > 1 ? h('span', { class: 'strength', role: 'img', 'aria-label': `noted ${e.count} times` }, Array.from({ length: Math.min(e.count, 4) }, () => h('i'))) : null))))) : null;
-
-  mount(sectionsEl, coming, motion, into);
+  const current = all.filter((e) => e.status === 'current');
+  const past = all.filter((e) => e.status === 'history');
+  const groups = LIST_ORDER.map((c) => [c, sortGroup(current.filter((e) => e.category === c && e.type !== 'note'))]).filter(([, g]) => g.length);
+  const saved = sortGroup(current.filter((e) => e.type === 'note'));
+  mount(listEl,
+    groups.map(([c, g]) => group(c, CATEGORY_LABELS[c], g, c)),
+    saved.length ? group('saved', 'Saved things', saved, 'other') : null,
+    past.length ? (ui.past
+      ? group('past', 'Past', sortGroup(past), 'other')
+      : h('button', { type: 'button', class: 'more past-toggle', onclick: () => { ui.past = true; drawList(); } }, `Show ${past.length} past card${past.length === 1 ? '' : 's'}`)) : null);
 }
-
-export { isIsoDate, daysBetween, emit };

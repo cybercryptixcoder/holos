@@ -1,29 +1,22 @@
 import * as db from './db.js';
 import * as api from './api.js';
-import { state, load, on, sweep, emit } from './store.js';
+import { state, load, on, sweep, emit, reloadCards } from './store.js';
 import { addCapture, processQueue, retryQueued } from './capture.js';
 import * as syncMod from './sync.js';
-import { h, mount, icon, toast } from './ui/dom.js';
-import { ring, ringCounts, setRing } from './ui/ring.js';
-import { unb64u, dec } from '../../shared/crypto.js';
-import * as nowView from './ui/now.js';
-import * as cardsView from './ui/cards.js';
-import * as briefView from './ui/brief.js';
+import * as notify from './notify.js';
+import { visited } from './nav.js';
+import { h, mount, toast } from './ui/dom.js';
+import * as homeView from './ui/now.js';
 import * as connectView from './ui/connect.js';
 import * as importView from './ui/import.js';
 import * as settingsView from './ui/settings.js';
 
-const ROUTES = { now: nowView, cards: cardsView, brief: briefView, connect: connectView, import: importView, settings: settingsView };
-const TABS = [
-  ['now', 'Now', 'now'],
-  ['cards', 'Cards', 'cards'],
-  ['brief', 'Brief', 'brief'],
-  ['connect', 'Connect', 'connect'],
-];
+// One home screen, and a few pages behind its menu. Old links (#/cards, #/brief) land on home.
+const ROUTES = { now: homeView, connect: connectView, import: importView, settings: settingsView };
+const TITLES = { connect: 'Connect Claude', import: 'Bring in what you have', settings: 'Settings' };
 
 let current = null;
 let viewEl;
-let tabEls = {};
 
 function parseHash() {
   const raw = location.hash.replace(/^#\/?/, '');
@@ -36,30 +29,23 @@ function route() {
   const { name, query } = parseHash();
   if (current && current.unmount) current.unmount();
   current = ROUTES[name];
-  for (const [k, el] of Object.entries(tabEls)) {
-    if (k === name) el.setAttribute('aria-current', 'page');
-    else el.removeAttribute('aria-current');
-  }
-  viewEl.scrollTop = 0;
+  visited(name);
   window.scrollTo(0, 0);
   viewEl.className = `view view-${name}`;
   current.render(viewEl, query);
-  const title = { now: 'Now', cards: 'Cards', brief: 'Brief', connect: 'Connect', import: 'Start with what you have', settings: 'Settings' }[name];
-  document.title = name === 'now' ? 'Holos' : `${title} – Holos`;
+  document.title = name === 'now' ? 'Holos' : `${TITLES[name]} – Holos`;
 }
 
-function shell() {
-  const app = document.getElementById('app');
-  tabEls = {};
-  const railRing = ring(ringCounts(state.entries.values()), { size: 26, stroke: 4 });
-  const nav = h('nav', { class: 'tabs', 'aria-label': 'Main' },
-    h('a', { href: '#/now', class: 'rail-head', 'aria-label': 'Holos' }, railRing, h('span', { text: 'Holos' })),
-    TABS.map(([key, label, ic]) => (tabEls[key] = h('a', { href: `#/${key}`, class: 'tab' }, h('span', { class: 'pill' }, icon(ic)), h('span', { text: label })))));
-  viewEl = h('main', { id: 'view', class: 'view', tabindex: '-1' });
-  mount(app, viewEl, nav);
-  on((topic) => {
-    if (topic === 'entries') setRing(railRing, ringCounts(state.entries.values()));
-    if (topic === 'cards' || topic === 'card-ready') badge();
+// Focus rings only for people moving around with a keyboard, never on a tap.
+function inputModality() {
+  const root = document.documentElement;
+  window.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) root.classList.add('kb'); }, true);
+  window.addEventListener('pointerdown', () => root.classList.remove('kb'), true);
+  // A long press on the app's own controls shouldn't open the browser's link or image menu.
+  document.addEventListener('contextmenu', (e) => {
+    const t = e.target;
+    if (t.closest('input, textarea, .selectable, a[target="_blank"]')) return;
+    if (t.closest('button, a, img, .row, .deck-card, .topbar')) e.preventDefault();
   });
 }
 
@@ -116,17 +102,20 @@ async function takeShared() {
       await db.del('shared', it.id);
     }
   }
-  if (items.length) toast(items.length === 1 ? 'Shared item added.' : `${items.length} shared items added.`);
+  if (items.length) toast(items.length === 1 ? 'Got it. Reading it now.' : `Got ${items.length} things. Reading them now.`);
 }
 
 async function start() {
-  shell();
+  inputModality();
+  viewEl = h('main', { id: 'view', class: 'view', tabindex: '-1' });
+  mount(document.getElementById('app'), viewEl);
   try {
     await load();
   } catch (e) {
     mount(viewEl, h('div', { class: 'panel' }, h('h1', { text: "Holos can't open its storage" }), h('p', { text: e.message || 'Your browser blocked local storage. Private browsing modes can do this.' })));
     return;
   }
+  on((topic) => { if (topic === 'cards' || topic === 'card-ready') badge(); });
   emit('entries');
   // The site's switches (AI reading, sync). Remembered so the app works the same offline.
   const cfg = await api.getConfig();
@@ -141,28 +130,32 @@ async function start() {
   await handleFragment();
   await takeShared();
   await sweep().catch(() => {});
+  await notify.takeAnswers().catch((e) => console.warn('answers', e));
   window.addEventListener('hashchange', async () => {
     if (location.hash.startsWith('#add=') || location.hash.startsWith('#pair=')) await handleFragment();
     route();
   });
-  if (!location.hash || location.hash === '#' || location.hash === '#/') {
-    history.replaceState(null, '', state.entries.size || state.settings.onboarded ? '#/now' : '#/now?welcome=1');
-  }
+  if (!location.hash || location.hash === '#' || location.hash === '#/') history.replaceState(null, '', '#/now');
   route();
   badge();
   retryQueued();
   processQueue();
-  setInterval(() => sweep().catch(() => {}), 3600000);
+  setInterval(() => sweep().then(() => notify.announce()).catch(() => {}), 3600000);
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState === 'visible') {
+      await reloadCards().catch(() => {});
       await takeShared();
       await sweep().catch(() => {});
+      await notify.takeAnswers().catch(() => {});
     }
   });
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker.register('/sw.js').then(() => notify.init()).catch(() => {});
     navigator.serviceWorker.addEventListener('message', (ev) => {
-      if (ev.data && ev.data.type === 'shared') takeShared();
+      if (!ev.data) return;
+      if (ev.data.type === 'shared') takeShared();
+      if (ev.data.type === 'answers') notify.takeAnswers();
+      if (ev.data.type === 'cards') reloadCards();
     });
   }
 }

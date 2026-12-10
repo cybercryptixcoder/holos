@@ -1,4 +1,5 @@
 // Tiny DOM helpers: h() builds elements, icons are inline SVG built with createElementNS.
+import { back as navBack } from '../nav.js';
 
 export function h(tag, props, ...kids) {
   const el = document.createElement(tag);
@@ -66,6 +67,11 @@ const PATHS = {
   image: 'M4 5h16v14H4z M4 16l4.5-4.5 4 4L15 13l5 5 M15.5 9.5a1.5 1.5 0 1 0 0-.01',
   send: 'M12 19V5 M6 11l6-6 6 6',
   chevron: 'M9 5l7 7-7 7',
+  menu: 'M4 8h16 M4 16h16',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z M10 20.5a2.2 2.2 0 0 0 4 0',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  devices: 'M7 4h10v16H7z M11 17h2',
+  sparkle: 'M12 4v4 M12 16v4 M4 12h4 M16 12h4',
   install: 'M12 4v11 M7 10l5 5 5-5 M5 20h14',
   clock: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z M12 8v4.5l3 1.5',
   ai: 'M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9Z M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8Z',
@@ -159,4 +165,12 @@ export function relTime(iso) {
   const d = Math.round(hrs / 24);
   if (d < 30) return `${d} day${d === 1 ? '' : 's'} ago`;
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+// The header of a page behind the menu: Back, a title, and any actions.
+export function pageHead(title, ...actions) {
+  return h('div', { class: 'page-head' },
+    h('button', { type: 'button', class: 'icon-btn round back-btn', 'aria-label': 'Back', onclick: () => navBack() }, icon('back')),
+    title ? h('h1', { text: title }) : h('span', { class: 'spacer' }),
+    ...actions);
 }

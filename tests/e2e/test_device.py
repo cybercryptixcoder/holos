@@ -18,16 +18,17 @@ def check(ok, what, detail=''):
 
 def stack_ready(pg, pattern, timeout=120000):
   try:
-    pg.wait_for_function("""(src) => { const s = document.querySelector('.stack'); const rx = new RegExp(src, 'i');
+    pg.wait_for_function("""(src) => { const s = document.querySelector('.deck'); const rx = new RegExp(src, 'i');
         return s && rx.test(s.innerText) && !s.querySelector('.reading'); }""", arg=pattern, timeout=timeout)
   except Exception:
-    print('STACK WAS:', pg.inner_text('.stack')[:500])
+    print('STACK WAS:', pg.inner_text('.deck')[:500])
     raise
-  return pg.inner_text('.stack')
+  return pg.inner_text('.deck')
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path='/usr/bin/google-chrome')
-    ctx = browser.new_context(viewport={'width': 412, 'height': 915}, device_scale_factor=2, timezone_id='America/New_York',
+    # A time zone where it is daytime, so check-in notifications are not held for quiet hours.
+    ctx = browser.new_context(viewport={'width': 412, 'height': 915}, device_scale_factor=2, timezone_id='Asia/Kolkata', has_touch=True, is_mobile=True,
                               user_agent='Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36')
     pg = ctx.new_page()
     errors = []
@@ -60,11 +61,11 @@ with sync_playwright() as p:
         fd.append('files', new File([bytes], 'invite.png', { type: 'image/png' }));
         await fetch('/share-target', { method: 'POST', body: fd });
     }""", png)
-    pg.goto(BASE + '/#/cards'); pg.goto(BASE + '/#/now')
+    pg.goto(BASE + '/#/settings'); pg.goto(BASE + '/#/now')
     text = stack_ready(pg, 'demo night|robotics')
-    check(re.search('from your share sheet', text), 'shared screenshot lands on Now, marked as shared', text[:200])
+    check(re.search('from your share sheet', text), 'shared screenshot lands on the home screen, marked as shared', text[:200])
     check(re.search(r'Dec 17|Thu', text), 'shared screenshot is read with its date', text[:300])
-    pg.locator('.stack .card-actions button').first.click()
+    pg.locator('.deck .card-actions button').first.click()
     pg.wait_for_timeout(400)
     shared_left = pg.evaluate("""() => new Promise((res) => { const q = indexedDB.open('holos'); q.onsuccess = () => {
         const g = q.result.transaction('shared').objectStore('shared').getAll(); g.onsuccess = () => { q.result.close(); res(g.result.length); }; }; })""")
@@ -82,7 +83,7 @@ with sync_playwright() as p:
     check(pg.url.endswith('#/now'), 'bookmarklet payload is removed from the address bar', pg.url)
     text = stack_ready(pg, 'boulder')
     check(re.search('from the bookmark', text), 'bookmarked page is read', text[:200])
-    pg.locator('.stack .card-actions button').first.click()
+    pg.locator('.deck .card-actions button').first.click()
     pg.wait_for_timeout(400)
 
     # Offline: the app opens from the cache, and new items wait for the network
@@ -92,17 +93,70 @@ with sync_playwright() as p:
     check(True, 'app opens offline')
     pg.fill('form.capture textarea', 'Call grandma on Sunday afternoon')
     pg.click('form.capture button[type=submit]')
-    pg.wait_for_function("() => /offline/i.test(document.querySelector('.stack')?.innerText || '')", timeout=15000)
+    pg.wait_for_function("() => /offline/i.test(document.querySelector('.deck')?.innerText || '')", timeout=15000)
     check(True, 'item added offline waits with a clear message')
     ctx.set_offline(False)
     pg.evaluate("() => window.dispatchEvent(new Event('online'))")
     text = stack_ready(pg, 'grandma')
     check(re.search('Sun', text), 'waiting item is read once back online', text[:200])
-    pg.locator('.stack .card-actions button').first.click()
+    pg.locator('.deck .card-actions button').first.click()
 
-    # Phone layout: the tab bar sits at the bottom of the screen
-    box = pg.locator('nav.tabs').bounding_box()
-    check(box and box['y'] + box['height'] >= 900, 'phone tab bar sits at the bottom', str(box))
+    # Phone layout: one screen, composer at the bottom, photos and camera rather than a file browser
+    pg.wait_for_timeout(500)
+    box = pg.locator('.composer-dock').bounding_box()
+    check(box and box['y'] + box['height'] >= 900 and pg.locator('nav.tabs').count() == 0, 'composer sits at the bottom, no tab bar', str(box))
+    accepts = pg.eval_on_selector_all('form.capture input[type=file]', 'els => els.map(e => e.accept + "|" + (e.getAttribute("capture") || ""))')
+    check(accepts == ['image/*|', 'image/*|environment'], 'phone picks photos or the camera, never a file browser', str(accepts))
+    check(pg.get_attribute('form.capture .send', 'aria-label') == 'Take a photo', 'empty composer offers the camera')
+    pg.fill('form.capture textarea', 'x')
+    check(pg.get_attribute('form.capture .send', 'aria-label') == 'Add', 'typing turns it into Add')
+    pg.fill('form.capture textarea', '')
+
+    # Notifications: turn on, get a "Still going?" for a plan this week, answer it from the notification queue
+    ctx.grant_permissions(['notifications'], origin=BASE)
+    pg.goto(BASE + '/#/settings')
+    pg.locator('label.switch-row', has_text='Notifications').locator('input.switch').check()
+    pg.wait_for_timeout(1200)
+    on = pg.evaluate("""() => new Promise((res) => { const q = indexedDB.open('holos'); q.onsuccess = () => {
+        const g = q.result.transaction('meta').objectStore('meta').get('settings'); g.onsuccess = () => { q.result.close(); res(g.result && g.result.v.notifyOn); }; }; })""")
+    check(on is True, 'notifications switch turns on', str(on))
+    titles = pg.evaluate("() => navigator.serviceWorker.ready.then(r => r.getNotifications()).then(n => n.map(x => x.title))")
+    check('Notifications are on' in titles, 'turning on shows a confirming notification', str(titles))
+    import datetime
+    soon = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()
+    old = (datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=8)).isoformat()[:19] + 'Z'
+    pg.evaluate("""(e) => new Promise((res) => { const q = indexedDB.open('holos'); q.onsuccess = () => {
+        const tx = q.result.transaction('entries', 'readwrite'); tx.objectStore('entries').put(e); tx.oncomplete = () => { q.result.close(); res(); }; }; })""",
+        {'id': 'notif1', 'type': 'fact', 'category': 'plans', 'statement': 'Comedy show at the Bryce Jordan Center', 'detail': '', 'date': soon, 'time': '20:00', 'endDate': None, 'repeat': None,
+         'state': 'planned', 'tags': [], 'private': False, 'status': 'current', 'count': 1, 'lastSeen': old[:10], 'sourceIds': [], 'createdAt': old, 'updatedAt': old, 'versions': [], 'origin': 'manual'})
+    pg.reload(); pg.wait_for_selector('h1:has-text("Settings")')
+    pg.evaluate("() => navigator.serviceWorker.ready.then(r => r.getNotifications()).then(n => n.forEach(x => x.close()))")
+    pg.evaluate("() => navigator.serviceWorker.controller.postMessage({ type: 'announce', hour: 14 })")
+    pg.wait_for_timeout(1500)
+    notes = pg.evaluate("() => navigator.serviceWorker.ready.then(r => r.getNotifications()).then(n => n.map(x => ({ title: x.title, body: x.body, actions: (x.actions || []).map(a => a.action), card: x.data && x.data.cardId })))")
+    still = [n for n in notes if n['title'] == 'Still going?']
+    check(still and 'Comedy show' in still[0]['body'] and still[0]['actions'] == ['going', 'not'], 'the service worker asks "Still going?" with answer buttons', json.dumps(notes)[:300])
+    # Tapping "Not anymore" queues the answer and opens Holos, which applies it.
+    if still:
+        pg.evaluate("""(id) => new Promise((res) => { const q = indexedDB.open('holos'); q.onsuccess = () => {
+            const tx = q.result.transaction('meta', 'readwrite'); tx.objectStore('meta').put({ k: 'answers', v: [{ cardId: id, answer: 'not', at: Date.now() }] }); tx.oncomplete = () => { q.result.close(); res(); }; }; })""", still[0]['card'])
+        pg.goto(BASE + '/#/now'); pg.reload()
+        for _ in range(20):
+            pg.wait_for_timeout(500)
+            if pg.evaluate("() => !!document.querySelector('.toast')"): break
+        dbg = pg.evaluate("""() => new Promise((res) => { const q = indexedDB.open('holos'); q.onsuccess = () => {
+            const t = q.result.transaction(['meta', 'cards']); const a = t.objectStore('meta').get('answers'); const c = t.objectStore('cards').getAll();
+            t.oncomplete = () => { q.result.close(); res({ answers: a.result, cards: c.result.map(x => [x.id, x.kind, x.checkin, x.entryId]) }); }; }; })""")
+        if dbg['cards']: print('debug', still[0]['card'], dbg)
+        st = pg.evaluate("""() => new Promise((res) => { const q = indexedDB.open('holos'); q.onsuccess = () => {
+            const g = q.result.transaction('entries').objectStore('entries').get('notif1'); g.onsuccess = () => { q.result.close(); res(g.result.status); }; }; })""")
+        check(st == 'archived', 'an answer from a notification updates the card', st)
+        pg.evaluate("() => navigator.serviceWorker.controller.postMessage({ type: 'announce', hour: 14 })")
+        pg.wait_for_timeout(1000)
+        again = pg.evaluate("() => navigator.serviceWorker.ready.then(r => r.getNotifications()).then(n => n.filter(x => x.title === 'Still going?' && /Comedy/.test(x.body)).length)")
+        check(again <= 1, 'it is not asked twice', str(again))
+    pg.evaluate("() => navigator.serviceWorker.controller.postMessage({ type: 'announce', hour: 23 })")
+    pg.goto(BASE + '/#/now')
     pg.screenshot(path=str(HERE / 'out' / 'android-now.png'))
     check(not errors, 'no page errors', '; '.join(errors[:3]))
     browser.close()

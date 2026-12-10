@@ -1,13 +1,13 @@
 {
   "name": "Holos",
   "short_name": "Holos",
-  "description": "Small cards about your life that every AI can read.",
+  "description": "Your context, for the AI you already use. Share things in, confirm them, and Claude knows.",
   "id": "/",
   "start_url": "/#/now",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F2F3F5",
-  "theme_color": "#F2F3F5",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
   "icons": [
     {
       "src": "/assets/icon-192.png",
@@ -66,9 +66,9 @@
       ]
     },
     {
-      "name": "Brief an AI",
-      "short_name": "Brief",
-      "url": "/#/brief",
+      "name": "Search my cards",
+      "short_name": "Search",
+      "url": "/#/now?search=1",
       "icons": [
         {
           "src": "/assets/icon-192.png",
@@ -83,14 +83,14 @@
       "sizes": "780x1688",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Now: what to confirm and what is coming up"
+      "label": "Home: a check-in to confirm, and your context as cards"
     },
     {
-      "src": "/assets/screenshot-cards.png",
+      "src": "/assets/screenshot-edit.png",
       "sizes": "780x1688",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Your cards, grouped by part of your life"
+      "label": "Editing a card: its line, category and date"
     }
   ]
 }

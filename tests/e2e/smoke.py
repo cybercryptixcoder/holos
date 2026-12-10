@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8788'
 OUT = pathlib.Path(__file__).parent / 'out'
 OUT.mkdir(exist_ok=True)
-ROUTES = ['now', 'cards', 'brief', 'connect', 'import', 'settings']
+ROUTES = ['now', 'connect', 'import', 'settings']
 problems = []
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome')

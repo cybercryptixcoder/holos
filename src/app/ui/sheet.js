@@ -89,7 +89,9 @@ export function openSheet({ entry = null, title, onSave, saveLabel = 'Save' } = 
   const detail = h('textarea', { rows: 2, maxlength: 600, placeholder: 'Anything else worth knowing' });
   detail.value = e.detail || '';
   const priv = h('input', { type: 'checkbox', role: 'switch', class: 'switch', checked: e.private != null ? e.private : PRIVATE_BY_DEFAULT.has(e.category) });
+  statement.dataset.cat = category.value || 'other';
   category.onChange(() => {
+    statement.dataset.cat = category.value || 'other';
     if (!isSaved) priv.checked = PRIVATE_BY_DEFAULT.has(category.value);
   });
 
@@ -133,11 +135,15 @@ export function openSheet({ entry = null, title, onSave, saveLabel = 'Save' } = 
     h('div', { class: 'sheet-body' },
       h('label', { for: statementId, class: 'visually-hidden', text: 'What should AIs know?' }),
       statement,
-      h('div', { class: 'sheet-section' }, kind.el, category.el),
+      h('div', { class: 'sheet-section' }, category.el),
       dateGroup,
-      moreDate,
-      st.el,
-      field('Detail', detail),
+      // The everyday edit is the line, its category and its date; the rest is folded away.
+      h('details', { class: 'sheet-more', open: !!(e.detail || e.repeat || e.endDate || (e.type && e.type !== 'fact')) },
+        h('summary', { text: 'More' }),
+        kind.el,
+        moreDate,
+        st.el,
+        field('Detail', detail)),
       h('div', { class: 'sheet-group' },
         h('label', { class: 'switch-row' },
           h('span', { class: 'switch-text' }, h('strong', { text: 'Private' }), h('span', { text: 'Stays on your devices. Never sent to any AI.' })),
