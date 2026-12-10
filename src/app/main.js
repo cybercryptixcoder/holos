@@ -57,7 +57,19 @@ function shell() {
     TABS.map(([key, label, ic]) => (tabEls[key] = h('a', { href: `#/${key}`, class: 'tab' }, h('span', { class: 'pill' }, icon(ic)), h('span', { text: label })))));
   viewEl = h('main', { id: 'view', class: 'view', tabindex: '-1' });
   mount(app, viewEl, nav);
-  on((topic) => { if (topic === 'entries') setRing(railRing, ringCounts(state.entries.values())); });
+  on((topic) => {
+    if (topic === 'entries') setRing(railRing, ringCounts(state.entries.values()));
+    if (topic === 'cards' || topic === 'card-ready') badge();
+  });
+}
+
+// The installed app's icon shows how many cards wait to be confirmed.
+function badge() {
+  try {
+    const n = state.cards.filter((c) => c.status !== 'reading').length;
+    if (n && navigator.setAppBadge) navigator.setAppBadge(n).catch(() => {});
+    else if (!n && navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
+  } catch {}
 }
 
 // Things handed to the app in the URL fragment (never sent to the server):
@@ -137,6 +149,7 @@ async function start() {
     history.replaceState(null, '', state.entries.size || state.settings.onboarded ? '#/now' : '#/now?welcome=1');
   }
   route();
+  badge();
   retryQueued();
   processQueue();
   setInterval(() => sweep().catch(() => {}), 3600000);
