@@ -277,5 +277,5 @@ export function signalEntries() {
 export function briefable({ includeHistory = false } = {}) {
   return entriesList()
     .filter((e) => !e.private && e.type !== 'note' && (e.status === 'current' || (includeHistory && e.status === 'history')))
-    .map((e) => ({ id: e.id, type: e.type, category: e.category, date: e.date, time: e.time, repeat: e.repeat, state: e.state, statement: e.statement + (e.detail ? ` — ${e.detail}` : '') }));
+    .map((e) => ({ id: e.id, type: e.type, category: e.category, date: e.date, time: e.time, endDate: e.endDate, repeat: e.repeat, state: e.state, statement: e.statement + (e.detail ? ` — ${e.detail}` : '') }));
 }

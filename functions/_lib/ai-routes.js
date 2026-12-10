@@ -159,7 +159,7 @@ function cardLines(entries) {
   for (const e of list) {
     if (!e || typeof e.id !== 'string' || !e.statement) continue;
     ids.add(e.id);
-    const when = [e.date, e.time, e.repeat ? `repeats ${e.repeat}` : ''].filter(Boolean).join(' ');
+    const when = [e.date, e.time, e.endDate && e.endDate !== e.date ? `to ${e.endDate}` : '', e.repeat ? `repeats ${e.repeat}` : ''].filter(Boolean).join(' ');
     lines.push(`[${clean(e.id, 40)}] ${e.type || 'fact'}/${e.category || 'other'}${when ? ' ' + when : ''}${e.state ? ' (' + e.state + ')' : ''}: ${clean(e.statement, 220)}`);
   }
   return { ids, text: lines.join('\n') };

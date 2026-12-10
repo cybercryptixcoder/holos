@@ -178,7 +178,7 @@ function itemPeek(capture) {
 
 function proposalView(p) {
   const meta = [];
-  if (p.date) meta.push(formatDate(p.date, today()) + (p.time ? `, ${formatTime(p.time)}` : '') + (p.repeat ? `, every ${p.repeat === 'yearly' ? 'year' : p.repeat === 'monthly' ? 'month' : 'week'}` : ''));
+  if (p.date) meta.push(formatDate(p.date, today()) + (p.time ? `, ${formatTime(p.time)}` : '') + (p.endDate && p.endDate !== p.date ? ` to ${formatDate(p.endDate, today())}` : '') + (p.repeat ? `, every ${p.repeat === 'yearly' ? 'year' : p.repeat === 'monthly' ? 'month' : 'week'}` : ''));
   meta.push(CATEGORY_LABELS[p.category] || p.category);
   if (p.state) meta.push(STATE_LABELS[p.state]);
   if (p.type === 'signal') meta.push('signal');
@@ -275,7 +275,7 @@ function entryRow(e, when) {
       when ? h('span', { class: 'row-date' }, h('span', { class: 'dow', text: formatDate(when, t).split(',')[0] }), h('span', { class: 'day', text: String(+when.slice(8, 10)) })) : null,
       h('span', { class: 'row-main' },
         h('span', { class: 'row-text', text: e.statement }),
-        h('span', { class: 'row-meta', text: [e.time ? formatTime(e.time) : '', e.repeat ? `every ${e.repeat.replace('ly', '').replace('dai', 'day')}` : '', e.state === 'tentative' ? 'maybe' : ''].filter(Boolean).join(', ') })),
+        h('span', { class: 'row-meta', text: [e.time ? formatTime(e.time) : '', e.endDate && e.endDate !== e.date ? `to ${formatDate(e.endDate, today())}` : '', e.repeat ? `every ${e.repeat.replace('ly', '').replace('dai', 'day')}` : '', e.state === 'tentative' ? 'maybe' : ''].filter(Boolean).join(', ') })),
       e.private ? icon('lock', 'Private') : null));
 }
 
