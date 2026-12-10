@@ -239,7 +239,8 @@ async function cardNode(card) {
     r.question ? h('p', { class: 'question', text: r.question }) : null,
     card.kind === 'capture' ? h('details', { class: 'peek-details' }, h('summary', { text: 'Show what you added' }), itemPeek(capture)) : null);
 
-  const choiceBtns = (r.choices || []).map((c, i) => button(c.label, async () => {
+  // The card always has its own Discard, so a model-suggested one would be a duplicate.
+  const choiceBtns = (r.choices || []).filter((c) => c.effect !== 'discard').map((c, i) => button(c.label, async () => {
     const saved = await resolveCapture(card, c.effect);
     if (c.effect === 'discard') toast('Discarded.');
     else if (saved.length) toast(c.effect === 'item_only' ? 'Saved as a note.' : saved.length === 1 ? 'Kept.' : `Kept ${saved.length} cards.`, {

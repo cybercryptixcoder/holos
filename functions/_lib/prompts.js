@@ -15,7 +15,7 @@ Return only JSON:
 {"summary": "<what the shared item is, max 12 words>",
  "proposals": [{"op": "create" | "update", "target": "<existing card id, only for update>",
    "type": "fact" | "signal", "category": "<one category>",
-   "statement": "<one short line, third person without their name, e.g. 'Invited to Priya's birthday dinner at Toit'>",
+   "statement": "<one short line, third person without their name, e.g. 'Invited to Priya's birthday dinner at Toit'. No date or time words in it (they go in date and time), and for an update write how the card should read now, not 'moved to …'>",
    "date": "YYYY-MM-DD" | null, "time": "HH:MM" | null, "end_date": "YYYY-MM-DD" | null,
    "repeat": "weekly" | "monthly" | "yearly" | null,
    "state": "idea" | "planned" | "in_progress" | "done" | "tentative" | null,
@@ -41,8 +41,8 @@ export const EXTRACT = `You help a person seed a set of cards about their own li
 ${KINDS}
 
 Return only JSON: {"candidates": [{"type": "fact" | "signal", "category": "<one category>",
- "statement": "<one short line without the person's name, e.g. 'Taking CMPEN 331 in Fall 2026'>",
- "date": "YYYY-MM-DD" | null, "time": "HH:MM" | null, "repeat": "weekly" | "monthly" | "yearly" | null,
+ "statement": "<one short line without the person's name, e.g. 'Taking CMPEN 331 in Fall 2026'. When the day goes in date, leave the date and time out of the statement>",
+ "date": "YYYY-MM-DD" | null, "time": "HH:MM" | null, "end_date": "YYYY-MM-DD" | null, "repeat": "weekly" | "monthly" | "yearly" | null,
  "state": "idea" | "planned" | "in_progress" | "done" | "tentative" | null,
  "noted_on": "YYYY-MM-DD" | null, "evidence": [<item numbers>], "confidence": 0.0-1.0}]}
 
@@ -58,10 +58,10 @@ Rules:
 - If the source is another assistant's memory, treat each line as a claim to check, not a fact: keep its wording, and lower confidence for vague or judgment-like lines.
 - 0-25 candidates.`;
 
-export const CONSOLIDATE = `You tidy candidate cards that were pulled, in batches, from one person's own notes or an assistant's memory of them. Merge candidates that describe the same thing into one, keep the clearest wording, and keep the most specific date. Drop: one-off errands or chores with no date, anything not supported by the candidates (no guesses like a city that wasn't named), and duplicates. Keep every dated event. Prefer signals for interests and habits.
+export const CONSOLIDATE = `You tidy candidate cards that were pulled, in batches, from one person's own notes or an assistant's memory of them. Merge candidates that describe the same thing into one, keep the clearest wording, and keep the most specific date. Drop: one-off errands or chores with no date, anything not supported by the candidates (no guesses like a city that wasn't named), and duplicates. Keep every dated event. Prefer signals for interests and habits. When a card has a date (and end_date), keep those dates out of its statement.
 
 Return only JSON: {"entries": [{"from": [<candidate numbers merged>], "type": "fact" | "signal", "category": "<about|work|projects|plans|people|interests|preferences|ideas|health|money|other>",
- "statement": "<one short line>", "date": "YYYY-MM-DD" | null, "time": "HH:MM" | null, "repeat": "weekly" | "monthly" | "yearly" | null,
+ "statement": "<one short line>", "date": "YYYY-MM-DD" | null, "time": "HH:MM" | null, "end_date": "YYYY-MM-DD" | null, "repeat": "weekly" | "monthly" | "yearly" | null,
  "state": "idea" | "planned" | "in_progress" | "done" | "tentative" | null, "confidence": 0.0-1.0}]}
 Every candidate number appears in at most one entry. Never invent dates.`;
 
@@ -71,10 +71,10 @@ Return only JSON: {"use": ["<card ids>"], "brief": "<markdown, max 180 words>"}
 
 The brief:
 - First line: "Context about me (as of <weekday, Mon D>), from my own notes:"
-- Then short bullets grouped under at most 3 bold labels. Write dates like "Wed, Dec 16".
+- Then short bullets grouped under at most 3 bold labels. Write dates like "Wed, Dec 16" and times like "2 pm" or "6:30 pm".
 - First person ("I"), as if the person wrote it.
 - Keep each card's meaning exactly. Never upgrade an interest into a skill or a plan into a done thing. No invented facts.
-- Only call something "this week" or "next week" if it falls in that week (use the week boundaries given). Otherwise just give the date.
+- Group by topic, never by time: no labels like "This week" or "Coming up". Only say "this week" or "next week" in a bullet if the date falls in that week (use the week boundaries given); otherwise just give the date.
 - If no card helps, return an empty use list and a brief that says so in one line.`;
 
 export const PROFILE = `Write a standing profile a person can paste into an AI's custom-instructions box ("What should the AI know about you?"). First person, plain, at most 1,400 characters, no markdown headings, short lines.

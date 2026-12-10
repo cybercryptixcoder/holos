@@ -115,7 +115,7 @@ export async function extract(request, env) {
     .map((c) => {
       const p = cleanProposal(c);
       if (!p) return null;
-      if (p.type === 'signal') { p.date = null; p.time = null; p.repeat = null; }
+      if (p.type === 'signal') { p.date = null; p.time = null; p.repeat = null; p.endDate = null; }
       p.evidence = (p.evidence || []).filter((n) => n >= 1 && n <= items.length);
       return p;
     })
@@ -130,7 +130,7 @@ export async function consolidate(request, env) {
   if (!cands.length) return json({ entries: [] });
   const lines = cands.map((c, i) => {
     const p = cleanProposal(c) || { type: 'fact', category: 'other', statement: clean(c && c.statement, 200) };
-    return `#${i + 1} [${p.type}/${p.category}] ${p.statement} | date=${p.date || '-'} time=${p.time || '-'} repeat=${p.repeat || '-'} state=${p.state || '-'} noted=${(c && c.notedOn) || '-'} evidence=${(c && c.count) || (c && c.evidence && c.evidence.length) || 1} conf=${p.confidence}`;
+    return `#${i + 1} [${p.type}/${p.category}] ${p.statement} | date=${p.date || '-'} time=${p.time || '-'} end_date=${p.endDate || '-'} repeat=${p.repeat || '-'} state=${p.state || '-'} noted=${(c && c.notedOn) || '-'} evidence=${(c && c.count) || (c && c.evidence && c.evidence.length) || 1} conf=${p.confidence}`;
   });
   const userText = 'Candidates:\n' + lines.join('\n');
   const data = await metered(request, env, {
@@ -146,7 +146,7 @@ export async function consolidate(request, env) {
     const from = (p.from || []).filter((n) => n >= 1 && n <= cands.length && !seen.has(n));
     if (!from.length) continue;
     from.forEach((n) => seen.add(n));
-    if (p.type === 'signal') { p.date = null; p.time = null; p.repeat = null; }
+    if (p.type === 'signal') { p.date = null; p.time = null; p.repeat = null; p.endDate = null; }
     entries.push({ ...p, from });
   }
   return json({ entries });
