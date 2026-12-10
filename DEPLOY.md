@@ -4,7 +4,7 @@ Cloudflare Pages with Pages Functions and one D1 database, all on the free plan.
 
 ## 1. Pages project
 
-Workers & Pages → Create → Pages → Connect to Git → `cybercryptixcoder/cardlet`.
+Workers & Pages → Create → Pages → Connect to Git → `cybercryptixcoder/holos`.
 
 | Setting | Value |
 |---|---|
