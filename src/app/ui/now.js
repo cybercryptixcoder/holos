@@ -184,9 +184,22 @@ function proposalView(p) {
   if (p.type === 'signal') meta.push('signal');
   const target = p.op === 'update' && state.entries.get(p.target);
   return h('div', { class: 'proposal' },
-    target ? h('p', { class: 'update-of' }, h('span', { text: 'Updates: ' }), h('s', { text: target.statement })) : null,
+    target ? updateOf(target, p) : null,
     h('p', { class: 'statement', text: p.statement }),
     h('p', { class: 'meta', text: meta.join(', ') }));
+}
+
+// "Updates: <old card>", striking out only what changes (the wording, the date, or both).
+function updateOf(target, p) {
+  const when = (x) => (x.date ? formatDate(x.date, today()) + (x.time ? `, ${formatTime(x.time)}` : '') : '');
+  const oldWhen = when(target);
+  const wordsChanged = target.statement.trim() !== p.statement.trim();
+  const whenChanged = oldWhen !== when(p);
+  return h('p', { class: 'update-of' },
+    h('span', { text: 'Updates: ' }),
+    wordsChanged ? h('s', { text: target.statement }) : h('span', { text: target.statement }),
+    oldWhen ? h('span', { text: ', ' }) : null,
+    oldWhen ? (whenChanged ? h('s', { text: oldWhen }) : h('span', { text: oldWhen })) : null);
 }
 
 async function cardNode(card) {
