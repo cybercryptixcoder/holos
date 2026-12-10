@@ -11,7 +11,7 @@
     "test": "node --test tests/unit/*.test.js"
   },
   "devDependencies": {
-    "@fontsource/atkinson-hyperlegible-next": "5.3.1",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
     "esbuild": "^0.25.0",
     "wrangler": "^4.0.0"
   }

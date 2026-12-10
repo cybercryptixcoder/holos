@@ -39,9 +39,9 @@ function steps(lines) {
 
 function setupGuide(url) {
   const panes = h('div', { class: 'guide-pane' });
-  const tabs = h('div', { class: 'filters', role: 'tablist', 'aria-label': 'Where to connect' });
+  const tabs = h('div', { class: 'chips-row filters', role: 'tablist', 'aria-label': 'Where to connect' });
   const show = (i) => {
-    mount(tabs, CLIENTS.map(([name], j) => h('button', { type: 'button', role: 'tab', class: 'filter', 'aria-selected': String(i === j), onclick: () => show(j) }, name)));
+    mount(tabs, CLIENTS.map(([name], j) => h('button', { type: 'button', role: 'tab', class: 'chip-opt', 'aria-selected': String(i === j), onclick: () => show(j) }, name)));
     mount(panes, steps(CLIENTS[i][1](url)));
   };
   show(0);
@@ -49,6 +49,7 @@ function setupGuide(url) {
 }
 
 function bookmarklet() {
+  if (matchMedia('(pointer: coarse)').matches) return null; // a bookmarks bar is a computer thing
   const code = `javascript:(()=>{const d={url:location.href,title:document.title,text:String(getSelection()||'').slice(0,4000)};window.open('${location.origin}/#add='+encodeURIComponent(JSON.stringify(d)),'_blank')})()`;
   const a = h('a', { href: code, class: 'bookmarklet', onclick: (e) => { e.preventDefault(); toast('Drag this button to your bookmarks bar.'); } }, icon('plus'), 'Send to Holos');
   return h('section', { class: 'panel' },
@@ -75,13 +76,13 @@ function installPanel() {
 
 function syncOffSite(container) {
   mount(container,
-    h('div', { class: 'page narrow' },
-      h('h1', { text: 'Connect' }),
+    h('div', { class: 'page' },
+      h('div', { class: 'page-head' }, h('h1', { text: 'Connect' })),
       h('section', { class: 'panel' },
         h('h2', { class: 'section-title', text: 'Live connections' }),
-        h('p', { text: 'Live connections let Claude, ChatGPT, Gemini and other AIs read your cards directly. They need sync, which is not turned on for this site yet.' }),
-        h('p', { text: 'Meanwhile, Brief works with any AI: say what you are doing and paste the brief into the chat.' }),
-        h('a', { href: '#/brief', class: 'btn btn-primary' }, 'Brief an AI')),
+        h('p', { text: 'Live connections let Claude, ChatGPT, Gemini and other AIs read your cards on their own. They need sync, which is not switched on for this site yet.' }),
+        h('p', { text: 'Until then, Brief works with any AI: say what you are doing and paste the brief into the chat.' }),
+        h('div', { class: 'card-actions' }, h('a', { href: '#/brief', class: 'btn btn-primary' }, 'Brief an AI'))),
       installPanel(),
       bookmarklet()));
 }
@@ -100,18 +101,18 @@ function syncOffDevice(container) {
     }
   }, { class: 'btn btn-primary' });
   mount(container,
-    h('div', { class: 'page narrow' },
-      h('h1', { text: 'Connect' }),
+    h('div', { class: 'page' },
+      h('div', { class: 'page-head' }, h('h1', { text: 'Connect' })),
       h('section', { class: 'panel' },
-        h('h2', { class: 'section-title', text: 'Sync and live connections' }),
-        h('p', { text: 'Turning on sync keeps an encrypted copy of your cards on the Holos server so your devices stay in step and the AIs you connect can read them.' }),
+        h('h2', { class: 'section-title', text: 'Let your AIs read your cards' }),
+        h('p', { text: 'Turn on sync to give Claude, ChatGPT, Gemini and others their own private address to your cards, and to keep your devices in step.' }),
         h('ul', { class: 'plain' },
-          h('li', { text: 'Your cards are encrypted on this device with a key that never leaves your devices.' }),
-          h('li', { text: 'Each AI you connect gets its own link. It can only read the categories you allow, never private cards, and you can remove it at any time.' }),
-          h('li', { text: 'An AI can suggest new cards, but they only reach your inbox. Nothing is added until you confirm it.' })),
+          h('li', { text: 'Encrypted on this device. The key never leaves your devices.' }),
+          h('li', { text: 'Each AI sees only the categories you allow, never private cards.' }),
+          h('li', { text: 'An AI can suggest a card. Nothing is added until you confirm it.' })),
         sync.sync.notice ? h('p', { class: 'error', text: sync.sync.notice }) : null,
-        go,
-        h('p', { class: 'muted small', text: 'Already using Holos on another device? Open the pairing link from that device here instead.' })),
+        h('div', { class: 'card-actions' }, go),
+        h('p', { class: 'muted small', style: { marginTop: '12px' }, text: 'Using Holos on another device already? Open the pairing link from that device here.' })),
       installPanel(),
       bookmarklet()));
 }
@@ -195,22 +196,22 @@ function syncOn(container) {
     mount(status, s.status === 'error' ? h('span', { class: 'error', text: `Sync problem: ${s.error}` }) : s.status === 'syncing' ? 'Syncing…' : s.lastSync ? `Synced ${relTime(s.lastSync)}` : 'Sync is on.');
   };
   let drawnSig = null;
-  const draw = () => {
+  const draw = (force = false) => {
     drawStatus();
     const sig = JSON.stringify(sync.sync.connections.map((c) => [c.id, c.name, c.lastUsedAt, c.missing, c.categories, c.perms]));
-    if (sig === drawnSig) return;
+    if (sig === drawnSig && force !== true) return;
     drawnSig = sig;
     const conns = sync.sync.connections.filter((c) => c.perms.read || c.perms.suggest);
     const caps = sync.sync.connections.filter((c) => c.perms.capture && !c.perms.read);
     mount(list, conns.length ? conns.map((c) => connectionItem(c, draw)) : h('p', { class: 'empty', text: 'No AI is connected yet.' }));
     mount(captureList, caps.map((c) => connectionItem(c, draw)));
   };
-  const newConn = button('Connect an AI', () => { mount(formSlot, connectionForm(() => { mount(formSlot); newConn.hidden = false; draw(); })); newConn.hidden = true; }, { class: 'btn btn-primary', icon: 'plus' });
+  const newConn = button('Connect an AI', () => { mount(formSlot, connectionForm(() => { mount(formSlot); newConn.hidden = false; draw(true); })); newConn.hidden = true; }, { class: 'btn btn-primary', icon: 'plus' });
   const newCap = button('Make a capture link', async () => {
     try {
       const c = await sync.createConnection({ name: 'iPhone shortcut', read: false, capture: true, categories: [] });
       justCreated = c.id;
-      draw();
+      draw(true);
     } catch (e) { toast(e.message); }
   }, { class: 'btn', icon: 'plus' });
   const showPair = button('Show pairing link', () => {
@@ -222,7 +223,7 @@ function syncOn(container) {
   }, { class: 'btn' });
 
   mount(container,
-    h('div', { class: 'page narrow' },
+    h('div', { class: 'page' },
       h('div', { class: 'page-head' }, h('h1', { text: 'Connect' }), button('Sync now', () => sync.syncNow(), { class: 'btn btn-quiet', icon: 'refresh' })),
       status,
       h('section', { class: 'panel' },

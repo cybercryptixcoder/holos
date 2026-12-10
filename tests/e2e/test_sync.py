@@ -46,12 +46,14 @@ ENTRIES_JS = """() => new Promise((res) => { const q = indexedDB.open('holos');
 def statements(pg):
     return [e['statement'] for e in pg.evaluate(ENTRIES_JS)]
 
+CAT_LABELS = {'plans': 'Plans and events', 'health': 'Health', 'preferences': 'How I like things', 'projects': 'Projects', 'work': 'Work and school'}
+
 def new_card(pg, statement, category, date=None):
     pg.goto(BASE + '/#/now'); pg.goto(BASE + '/#/cards')
     pg.click('button:has-text("New card")')
     d = pg.locator('dialog.sheet')
     d.get_by_label('What should AIs know?').fill(statement)
-    d.get_by_label('Category').select_option(category)
+    d.locator('[role=radiogroup][aria-label=Category] label', has_text=CAT_LABELS[category]).click()
     if date:
         d.get_by_label('Date', exact=True).fill(date)
     pg.click('dialog.sheet button[type=submit]')

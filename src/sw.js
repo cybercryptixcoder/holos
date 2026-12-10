@@ -11,9 +11,7 @@ const SHELL = [
   '/manifest.webmanifest',
   '/assets/favicon.svg',
   '/assets/icon-192.png',
-  '/assets/fonts/atkinson-hyperlegible-next-latin-400-normal.woff2',
-  '/assets/fonts/atkinson-hyperlegible-next-latin-600-normal.woff2',
-  '/assets/fonts/atkinson-hyperlegible-next-latin-700-normal.woff2',
+  '/assets/fonts/bricolage-grotesque-latin-wght-normal.woff2',
 ];
 
 self.addEventListener('install', (event) => {

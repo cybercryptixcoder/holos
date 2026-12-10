@@ -34,9 +34,8 @@ for (const f of ['manifest.webmanifest', '_headers', '_routes.json', 'robots.txt
 }
 if (existsSync(join(src, 'assets'))) cpSync(join(src, 'assets'), join(out, 'assets'), { recursive: true });
 
-const fontDir = join(root, 'node_modules', '@fontsource', 'atkinson-hyperlegible-next', 'files');
-for (const w of [400, 600, 700]) {
-  const name = `atkinson-hyperlegible-next-latin-${w}-normal.woff2`;
+const fontDir = join(root, 'node_modules', '@fontsource-variable', 'bricolage-grotesque', 'files');
+for (const name of ['bricolage-grotesque-latin-wght-normal.woff2']) {
   cpSync(join(fontDir, name), join(out, 'assets', 'fonts', name));
 }
 cpSync(join(fontDir, '..', 'LICENSE'), join(out, 'assets', 'fonts', 'OFL.txt'));

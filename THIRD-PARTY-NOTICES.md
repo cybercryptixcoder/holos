@@ -1,11 +1,13 @@
 # Third-party notices
 
-## Atkinson Hyperlegible Next (font)
+## Bricolage Grotesque (font)
 
-The files in `dist/assets/fonts/` are copied at build time from the `@fontsource/atkinson-hyperlegible-next` package.
+`dist/assets/fonts/bricolage-grotesque-latin-wght-normal.woff2` is copied at build time from the `@fontsource-variable/bricolage-grotesque` package.
 
-- Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next)
-- Licensed under the SIL Open Font License, Version 1.1. The full license ships next to the fonts as `assets/fonts/OFL.txt`.
+- Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+- Licensed under the SIL Open Font License, Version 1.1. The full license ships next to the font as `assets/fonts/OFL.txt`.
+
+The interface text uses the device's own system font.
 
 ## Build and test tools (not shipped)
 

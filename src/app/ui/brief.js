@@ -1,6 +1,6 @@
 import * as api from '../api.js';
 import { state, briefable, entriesList, today } from '../store.js';
-import { h, mount, button, toast, copyText, download } from './dom.js';
+import { h, mount, button, toast, copyText, download, dots, icon } from './dom.js';
 import { renderMarkdown, describeEntry, upcoming, inMotion } from '../../../shared/context-format.js';
 import { formatDate } from '../../../shared/dates.js';
 
@@ -57,30 +57,36 @@ function templateBrief(task) {
   return lines.join('\n');
 }
 
+const IDEAS = ['Plan my week', 'Prep for a meeting', 'Write a short bio', 'Help me pick a gift'];
+
 export function render(container) {
-  const task = h('textarea', { rows: 2, placeholder: 'e.g. Make a study plan for my finals', 'aria-label': 'What are you about to do?', maxlength: 600 });
+  const task = h('textarea', { rows: 2, placeholder: 'e.g. Make a study plan for my finals', maxlength: 600, id: 'brief-task' });
   task.value = last.task;
   const past = h('input', { type: 'checkbox' });
   const out = h('div', { class: 'brief-out', 'aria-live': 'polite' });
   const write = h('button', { type: 'submit', class: 'btn btn-primary' }, 'Write brief');
   const cardCount = briefable().length;
 
+  const tools = (text, label) => h('div', { class: 'brief-tools' },
+    button('Copy', async () => toast((await copyText(text)) ? `${label} copied. Paste it at the start of your chat.` : "Couldn't copy. Select the text instead."), { class: 'btn btn-primary', icon: 'copy' }),
+    navigator.share ? button('Share', () => navigator.share({ text }).catch(() => {}), { class: 'btn', icon: 'share' }) : null);
+
   const showBrief = () => {
     if (!last.brief) return mount(out);
     const used = last.used.map((id) => state.entries.get(id)).filter(Boolean);
     mount(out,
-      h('article', { class: 'index-card brief-card' }, renderMd(last.brief)),
-      h('div', { class: 'card-actions' },
-        button('Copy', async () => toast((await copyText(last.brief)) ? 'Brief copied. Paste it at the start of your chat.' : "Couldn't copy. Select the text instead."), { class: 'btn btn-primary', icon: 'copy' }),
-        navigator.share ? button('Share', () => navigator.share({ text: last.brief }).catch(() => {}), { class: 'btn', icon: 'share' }) : null),
-      used.length ? h('details', { class: 'used' }, h('summary', { text: `Used ${used.length} of your cards` }), h('ul', null, used.map((e) => h('li', { text: e.statement })))) : null);
+      h('article', { class: 'brief-card' }, renderMd(last.brief),
+        used.length ? h('details', { class: 'used' }, h('summary', { text: `Used ${used.length} of your cards` }), h('ul', null, used.map((e) => h('li', { text: e.statement })))) : null),
+      tools(last.brief, 'Brief'));
   };
 
+  const ideas = h('div', { class: 'chips-row task-ideas', role: 'group', 'aria-label': 'Ideas' },
+    IDEAS.map((idea) => h('button', { type: 'button', class: 'chip-opt', onclick: () => { task.value = idea; task.focus(); } }, idea)));
   const form = h('form', { class: 'brief-form' },
     h('label', { class: 'big-label', for: 'brief-task', text: 'What are you about to do?' }),
     task,
+    ideas,
     h('div', { class: 'capture-bar' }, h('label', { class: 'check' }, past, h('span', { text: 'Include past cards' })), h('span', { class: 'spacer' }), write));
-  task.id = 'brief-task';
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const t = task.value.trim();
@@ -92,7 +98,7 @@ export function render(container) {
       return;
     }
     write.disabled = true;
-    mount(out, h('p', { class: 'reading' }, h('span', { class: 'dots', 'aria-hidden': 'true' }), 'Picking the cards that help…'));
+    mount(out, h('p', { class: 'reading' }, dots(), 'Picking the cards that help…'));
     const res = state.config.ai ? await api.brief(t, entries) : { ok: false, message: 'AI writing is off on this site.' };
     write.disabled = false;
     if (res.ok && res.data.brief) {
@@ -110,39 +116,38 @@ export function render(container) {
   const showProfile = () => {
     if (!last.profile) return mount(profileOut);
     mount(profileOut,
-      h('article', { class: 'index-card brief-card' }, h('p', { class: 'pre', text: last.profile }), h('p', { class: 'muted small', text: `${last.profile.length} characters` })),
-      h('div', { class: 'card-actions' }, button('Copy', async () => toast((await copyText(last.profile)) ? 'Profile copied.' : "Couldn't copy."), { class: 'btn btn-primary', icon: 'copy' })));
+      h('article', { class: 'brief-card' }, h('p', { class: 'pre', text: last.profile }), h('p', { class: 'muted small', style: { marginTop: '12px' }, text: `${last.profile.length} of 1,500 characters` })),
+      tools(last.profile, 'Profile'));
   };
-  const profileBtn = button('Write my standing profile', async () => {
+  const profileBtn = h('button', { type: 'button', class: 'list-row' },
+    icon('ai'), h('span', { class: 'list-text' }, 'Write my standing profile', h('span', { text: 'For the "about you" box in ChatGPT, Claude or Gemini settings' })), icon('chevron'));
+  profileBtn.addEventListener('click', async () => {
     const entries = briefable();
     if (!entries.length) return toast('Add a few cards first.');
     profileBtn.disabled = true;
-    mount(profileOut, h('p', { class: 'reading' }, h('span', { class: 'dots', 'aria-hidden': 'true' }), 'Writing…'));
+    mount(profileOut, h('p', { class: 'reading' }, dots(), 'Writing…'));
     const res = state.config.ai ? await api.profile(entries) : { ok: false, message: 'AI writing is off on this site.' };
     profileBtn.disabled = false;
     last.profile = res.ok && res.data.profile ? res.data.profile : templateBrief('').slice(0, 1400);
     if (!res.ok) toast(res.message);
     showProfile();
-  }, { class: 'btn' });
+  });
 
   mount(container,
-    h('div', { class: 'page narrow' },
-      h('h1', { text: 'Brief an AI' }),
-      h('p', { class: 'lede', text: `Say what you're about to do. Holos picks the cards that help and writes a short brief to paste into any AI: ChatGPT, Claude, Gemini or anything else.` }),
+    h('div', { class: 'page' },
+      h('div', { class: 'page-head' }, h('h1', { text: 'Brief an AI' })),
+      h('p', { class: 'page-sub', text: `Holos picks the cards that help with what you're doing and writes a short brief to paste into any AI.` }),
       form,
       out,
-      h('p', { class: 'muted small', text: `Only cards that help with the task are included. Private cards never are. You have ${cardCount} card${cardCount === 1 ? '' : 's'} that can be used.` }),
-      h('section', { class: 'panel' },
-        h('h2', { class: 'section-title', text: 'Standing profile' }),
-        h('p', { text: 'For the "What should the AI know about you?" box in ChatGPT, Claude or Gemini settings. Up to 1,400 characters.' }),
+      h('p', { class: 'muted small', text: `Private cards are never included. ${cardCount} of your cards can be used.` }),
+      h('h2', { class: 'list-head', text: 'More ways to share' }),
+      h('div', { class: 'list-rows' },
         profileBtn,
-        profileOut),
-      h('section', { class: 'panel' },
-        h('h2', { class: 'section-title', text: 'Everything at once' }),
-        h('p', { text: 'All your cards except private ones, as Markdown. Useful for a project file or custom GPT.' }),
-        h('div', { class: 'card-actions' },
-          button('Copy all cards', async () => toast((await copyText(renderMarkdown(entriesList(), today()))) ? 'All cards copied.' : "Couldn't copy."), { class: 'btn', icon: 'copy' }),
-          button('Download .md', () => download('my-cards.md', renderMarkdown(entriesList(), today()), 'text/markdown'), { class: 'btn btn-quiet' })))));
+        h('button', { type: 'button', class: 'list-row', onclick: async () => toast((await copyText(renderMarkdown(entriesList(), today()))) ? 'All cards copied.' : "Couldn't copy.") },
+          icon('copy'), h('span', { class: 'list-text' }, 'Copy all cards', h('span', { text: 'Everything except private cards, as Markdown' }))),
+        h('button', { type: 'button', class: 'list-row', onclick: () => download('my-cards.md', renderMarkdown(entriesList(), today()), 'text/markdown') },
+          icon('install'), h('span', { class: 'list-text' }, 'Download as a file', h('span', { text: 'For a project file or a custom GPT' })))),
+      profileOut));
   showBrief();
   showProfile();
 }

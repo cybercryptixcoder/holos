@@ -1,12 +1,14 @@
 # Holos
 
-![Holos on a laptop: things to confirm on the left, what's coming up on the right](docs/screenshot.png)
+![Holos on a phone: the week ahead, a card to confirm, and your cards by category](docs/screenshot.png)
 
 **Small cards about your life that every AI can read.** Every AI you use starts out knowing nothing about you, and the ones that remember keep it to themselves. Holos keeps one short, true set of cards about you that you can hand to any of them. Share an invite, a deadline, a screenshot or a link; Holos reads it and asks one question ("Going?"), and the answer becomes a card. Claude, ChatGPT, Gemini, Cursor and others can read your cards through a live connection, or you can paste a brief written for the task in front of you.
 
 Live: **https://holos.apparentlyworks.com**
 
 ## What it does
+
+Holos is a web app you install on your phone from the browser (Chrome: menu, then Install app; Safari: Share, then Add to Home Screen). Installed, it opens like an app, works offline, and on Android shows up in the share sheet.
 
 - **Add anything, confirm in one tap.** Type, paste, drop a screenshot, share from your phone, or use the bookmark on a computer. The AI proposes the card (with the date and time worked out) and you pick from two or three answers. Updates change the existing card instead of making a duplicate, and the old version is kept.
 - **Now.** What's coming up this week and next, what you're in the middle of, and what you've been into lately.

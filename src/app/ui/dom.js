@@ -62,6 +62,13 @@ const PATHS = {
   upload: 'M12 16V4 M7 9l5-5 5 5 M4 16v4h16v-4',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7 M20 4v7h-7',
   history: 'M4 12a8 8 0 1 0 2.3-5.7 M4 4v5h5 M12 8v4l3 2',
+  camera: 'M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z M12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
+  image: 'M4 5h16v14H4z M4 16l4.5-4.5 4 4L15 13l5 5 M15.5 9.5a1.5 1.5 0 1 0 0-.01',
+  send: 'M12 19V5 M6 11l6-6 6 6',
+  chevron: 'M9 5l7 7-7 7',
+  install: 'M12 4v11 M7 10l5 5 5-5 M5 20h14',
+  clock: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z M12 8v4.5l3 1.5',
+  ai: 'M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9Z M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8Z',
 };
 
 export function icon(name, label) {
@@ -71,7 +78,7 @@ export function icon(name, label) {
   svg.setAttribute('class', 'icon');
   svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-width', '1.75');
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
   if (label) {
@@ -103,6 +110,16 @@ export function toast(message, { action, onAction, ms = 4200 } = {}) {
   liveRegion.appendChild(t);
   while (liveRegion.children.length > 2) liveRegion.firstChild.remove();
   setTimeout(() => t.remove(), ms);
+}
+
+// Three dots that pulse while something is being read.
+export function dots() {
+  return h('span', { class: 'dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
+}
+
+// A light tap of the phone's vibration motor, where there is one.
+export function tap(ms = 8) {
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch {}
 }
 
 export async function copyText(text) {

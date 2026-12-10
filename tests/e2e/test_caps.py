@@ -106,7 +106,7 @@ try:
         pg.wait_for_selector('.stack button:has-text("Write the card")', timeout=10000)
         pg.click('.stack button:has-text("Write the card")')
         d = pg.locator('dialog.sheet')
-        d.get_by_label('Category').select_option('plans')
+        d.locator('[role=radiogroup][aria-label=Category] label', has_text='Plans and events').click()
         d.get_by_label('Date', exact=True).fill('2026-12-11')
         d.get_by_label('Time').fill('15:00')
         pg.click('dialog.sheet button[type=submit]')

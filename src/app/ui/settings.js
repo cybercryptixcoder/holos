@@ -2,7 +2,7 @@ import * as db from '../db.js';
 import { state, saveSettings, load, emit, entriesList, today, nowIso } from '../store.js';
 import { blobToDataUrl, processQueue } from '../capture.js';
 import * as sync from '../sync.js';
-import { h, mount, button, toast, download } from './dom.js';
+import { h, mount, button, toast, download, icon } from './dom.js';
 import { renderMarkdown } from '../../../shared/context-format.js';
 
 // Decodes a data: URL without fetch (the page's CSP only lets fetch reach this site).
@@ -60,25 +60,32 @@ async function storageInfo() {
   return out;
 }
 
+function listButton(ic, title, sub, onClick, cls = '') {
+  return h('button', { type: 'button', class: `list-row ${cls}`, onclick: onClick },
+    icon(ic), h('span', { class: 'list-text' }, title, sub ? h('span', { text: sub }) : null));
+}
+
 export function render(container) {
-  const ai = h('input', { type: 'checkbox', checked: state.settings.aiReading !== false });
+  const ai = h('input', { type: 'checkbox', role: 'switch', class: 'switch', checked: state.settings.aiReading !== false });
   ai.addEventListener('change', async () => {
     await saveSettings({ aiReading: ai.checked });
     if (ai.checked) processQueue();
     toast(ai.checked ? 'AI reading is on.' : 'AI reading is off. New items wait for you to write the card.');
   });
-  const store = h('div');
+  const storeNote = h('span', { text: 'Checking…' });
+  const keepRow = h('div');
   storageInfo().then((s) => {
-    const kb = s.usage != null ? `${Math.max(1, Math.round(s.usage / 1024))} kB used on this device.` : '';
-    mount(store,
-      h('p', { text: s.persisted ? `Your browser has promised to keep your Holos data. ${kb}` : `Your browser may clear your Holos data if the device runs low on space. ${kb}` }),
-      !s.persisted && navigator.storage && navigator.storage.persist ? button('Ask the browser to keep my cards', async () => {
+    const kb = s.usage != null ? `${Math.max(1, Math.round(s.usage / 1024))} kB on this device. ` : '';
+    storeNote.textContent = kb + (s.persisted ? 'Your browser has promised to keep it.' : 'Your browser may clear it if the phone runs low on space.');
+    if (!s.persisted && navigator.storage && navigator.storage.persist) {
+      mount(keepRow, listButton('lock', 'Ask the browser to keep my cards', 'Installing Holos usually makes this automatic', async () => {
         const ok = await navigator.storage.persist();
-        toast(ok ? 'Done. The browser will keep your cards.' : 'The browser said no. Installing Holos usually fixes this; backups help too.');
+        toast(ok ? 'Done. The browser will keep your cards.' : 'The browser said no. Install Holos, and keep a backup.');
         render(container);
-      }, { class: 'btn' }) : null);
+      }));
+    }
   });
-  const fileIn = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Choose a backup file' });
+  const fileIn = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Choose a backup file', hidden: true });
   fileIn.addEventListener('change', async () => {
     const f = fileIn.files[0];
     if (!f) return;
@@ -90,26 +97,34 @@ export function render(container) {
     }
     fileIn.value = '';
   });
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const installRow = !standalone && window.__installPrompt ? listButton('install', 'Install Holos', 'Opens like an app and shows up in your share sheet', async () => {
+    const p = window.__installPrompt;
+    window.__installPrompt = null;
+    if (p) { p.prompt(); await p.userChoice.catch(() => {}); }
+    render(container);
+  }) : null;
 
   mount(container,
-    h('div', { class: 'page narrow' },
-      h('h1', { text: 'Settings' }),
-      h('section', { class: 'panel' },
-        h('h2', { class: 'section-title', text: 'Reading with AI' }),
-        h('label', { class: 'check' }, ai, h('span', { text: 'Read new items with AI and suggest cards' })),
-        h('p', { class: 'muted small', text: state.config.ai ? 'When this is on, each item you add is sent to an AI model (DeepSeek V4.1 Flash, run by Luminal) to be understood. Holos does not keep it on the server.' : 'AI reading is not available on this site right now.' })),
-      h('section', { class: 'panel' },
-        h('h2', { class: 'section-title', text: 'Your data' }),
-        store,
-        h('div', { class: 'card-actions' },
-          button('Download a backup', () => exportBackup().catch((e) => toast(e.message)), { class: 'btn' }),
-          button('Export as Markdown', () => download('my-cards.md', renderMarkdown(entriesList(), today(), { includePrivate: true }), 'text/markdown'), { class: 'btn btn-quiet' })),
-        h('div', { class: 'field' }, h('label', { text: 'Restore from a backup' }), fileIn),
-        h('p', { class: 'muted small', text: 'Backups include your cards and the items they came from. Restoring adds to what is here; newer versions win.' })),
-      h('section', { class: 'panel' },
-        h('h2', { class: 'section-title', text: 'Delete everything' }),
-        h('p', { text: sync.isOn() ? 'Removes every card and item from this device, and deletes the synced copy and all connections.' : 'Removes every card and item from this device.' }),
-        button('Delete everything', async () => {
+    h('div', { class: 'page' },
+      h('div', { class: 'page-head' }, h('h1', { text: 'Settings' })),
+      installRow ? h('div', { class: 'list-rows' }, installRow) : null,
+      h('h2', { class: 'list-head', text: 'Reading' }),
+      h('div', { class: 'list-rows' },
+        h('label', { class: 'list-row switch-row' },
+          h('span', { class: 'switch-text' }, h('strong', { text: 'Read new items with AI' }),
+            h('span', { text: state.config.ai ? 'Each item you add goes to DeepSeek V4.1 Flash (run by Luminal) to be understood. Nothing is kept on the server.' : 'AI reading is not available on this site right now.' })),
+          ai)),
+      h('h2', { class: 'list-head', text: 'Your data' }),
+      h('div', { class: 'list-rows' },
+        h('div', { class: 'list-row', style: { cursor: 'default' } }, icon('cards'), h('span', { class: 'list-text' }, 'Stored on this device', storeNote)),
+        keepRow,
+        listButton('install', 'Download a backup', 'Your cards and the items they came from', () => exportBackup().catch((e) => toast(e.message))),
+        listButton('upload', 'Restore from a backup', 'Adds to what is here; newer versions win', () => fileIn.click()),
+        listButton('copy', 'Export as Markdown', 'Every card, private ones included', () => download('my-cards.md', renderMarkdown(entriesList(), today(), { includePrivate: true }), 'text/markdown'))),
+      fileIn,
+      h('div', { class: 'list-rows' },
+        listButton('trash', 'Delete everything', sync.isOn() ? 'Every card and item here, the synced copy, and all connections' : 'Every card and item on this device', async () => {
           if (!confirm('Delete all your cards and items? This cannot be undone.')) return;
           if (sync.isOn()) {
             try { await sync.deleteServerCopy(); } catch (e) { if (!confirm(`The synced copy couldn't be deleted (${e.message}). Delete this device's data anyway?`)) return; }
@@ -120,9 +135,9 @@ export function render(container) {
           emit('cards');
           toast('Everything was deleted.');
           location.hash = '#/now?welcome=1';
-        }, { class: 'btn danger' })),
+        }, 'danger')),
+      h('h2', { class: 'list-head', text: 'Privacy' }),
       h('section', { class: 'panel prose' },
-        h('h2', { class: 'section-title', text: 'Privacy' }),
         h('p', { text: 'Your cards live in this browser. Holos has no accounts and no tracking beyond anonymous page-view counts (Cloudflare Web Analytics, no cookies).' }),
         h('p', { text: 'When you add something, that one item is sent to the AI model to be read, and the answer comes back to you. Holos does not store it on the server. Health and money cards are private by default, and private cards are never sent to any AI.' }),
         state.config.sync ? h('p', { text: 'If you turn on sync, an encrypted copy of your cards is kept on the server so your devices and the AIs you connect can read them. The key stays on your devices; a connected AI only unlocks the cards that connection allows, only while answering. If this project ever becomes part of a company, synced data could transfer with it; you can delete it at any time from Connect or here.' }) : null,

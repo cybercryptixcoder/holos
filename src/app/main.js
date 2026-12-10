@@ -4,6 +4,7 @@ import { state, load, on, sweep, emit } from './store.js';
 import { addCapture, processQueue, retryQueued } from './capture.js';
 import * as syncMod from './sync.js';
 import { h, mount, icon, toast } from './ui/dom.js';
+import { ring, ringCounts, setRing } from './ui/ring.js';
 import { unb64u, dec } from '../../shared/crypto.js';
 import * as nowView from './ui/now.js';
 import * as cardsView from './ui/cards.js';
@@ -41,23 +42,22 @@ function route() {
   }
   viewEl.scrollTop = 0;
   window.scrollTo(0, 0);
+  viewEl.className = `view view-${name}`;
   current.render(viewEl, query);
   const title = { now: 'Now', cards: 'Cards', brief: 'Brief', connect: 'Connect', import: 'Start with what you have', settings: 'Settings' }[name];
-  document.title = name === 'now' ? 'Holos' : `${title} · Holos`;
+  document.title = name === 'now' ? 'Holos' : `${title} – Holos`;
 }
 
 function shell() {
   const app = document.getElementById('app');
   tabEls = {};
+  const railRing = ring(ringCounts(state.entries.values()), { size: 26, stroke: 4 });
   const nav = h('nav', { class: 'tabs', 'aria-label': 'Main' },
-    TABS.map(([key, label, ic]) => (tabEls[key] = h('a', { href: `#/${key}`, class: 'tab' }, icon(ic), h('span', { text: label })))));
+    h('a', { href: '#/now', class: 'rail-head', 'aria-label': 'Holos' }, railRing, h('span', { text: 'Holos' })),
+    TABS.map(([key, label, ic]) => (tabEls[key] = h('a', { href: `#/${key}`, class: 'tab' }, h('span', { class: 'pill' }, icon(ic)), h('span', { text: label })))));
   viewEl = h('main', { id: 'view', class: 'view', tabindex: '-1' });
-  mount(app,
-    h('header', { class: 'top' },
-      h('a', { href: '#/now', class: 'wordmark', 'aria-label': 'Holos, go to Now' }, h('span', { class: 'mark', 'aria-hidden': 'true' }), 'Holos'),
-      nav,
-      h('a', { href: '#/settings', class: 'icon-btn settings-link', 'aria-label': 'Settings' }, icon('settings'))),
-    viewEl);
+  mount(app, viewEl, nav);
+  on((topic) => { if (topic === 'entries') setRing(railRing, ringCounts(state.entries.values())); });
 }
 
 // Things handed to the app in the URL fragment (never sent to the server):
@@ -115,6 +115,7 @@ async function start() {
     mount(viewEl, h('div', { class: 'panel' }, h('h1', { text: "Holos can't open its storage" }), h('p', { text: e.message || 'Your browser blocked local storage. Private browsing modes can do this.' })));
     return;
   }
+  emit('entries');
   // The site's switches (AI reading, sync). Remembered so the app works the same offline.
   const cfg = await api.getConfig();
   if (cfg.ok) {

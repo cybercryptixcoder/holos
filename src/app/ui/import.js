@@ -3,7 +3,7 @@ import * as api from '../api.js';
 import { parseFiles } from '../importers/detect.js';
 import { parseMemoryPaste } from '../importers/parsers.js';
 import { readSource, estimate, saveCandidates, loadCandidates, keepCandidates, dropCandidates } from '../onboard.js';
-import { h, mount, button, toast, copyText, icon } from './dom.js';
+import { h, mount, button, toast, copyText, icon, dots } from './dom.js';
 import { renderMd } from './brief.js';
 import { openSheet } from './sheet.js';
 import { CATEGORY_LABELS, CATEGORIES } from '../../../shared/schema.js';
@@ -80,7 +80,7 @@ function filesPath() {
   const result = h('div', { 'aria-live': 'polite' });
   const handle = async (files) => {
     if (!files.length) return;
-    mount(result, h('p', { class: 'reading' }, h('span', { class: 'dots', 'aria-hidden': 'true' }), 'Opening…'));
+    mount(result, h('p', { class: 'reading' }, dots(), 'Opening…'));
     try {
       const sources = (await parseFiles(files)).filter((s) => s.items.length);
       if (!sources.length) return mount(result, h('p', { class: 'error', text: 'No messages or notes found in that file.' }));
@@ -213,7 +213,7 @@ function review(cands) {
 }
 
 async function done(n) {
-  const out = h('div', { 'aria-live': 'polite' }, h('p', { class: 'reading' }, h('span', { class: 'dots', 'aria-hidden': 'true' }), 'Writing what any AI will now know about you…'));
+  const out = h('div', { 'aria-live': 'polite' }, h('p', { class: 'reading' }, dots(), 'Writing what any AI will now know about you…'));
   page(
     h('h1', { text: `${n} card${n === 1 ? '' : 's'} kept` }),
     h('p', { class: 'lede', text: 'This is the standing profile any AI can get from your cards right now:' }),
