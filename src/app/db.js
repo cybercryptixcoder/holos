@@ -1,5 +1,5 @@
 // IndexedDB wrapper. Used by the app and by the service worker (which only writes `shared`).
-export const DB_NAME = 'cardlet';
+export const DB_NAME = 'holos';
 export const DB_VERSION = 1;
 export const STORES = ['entries', 'captures', 'cards', 'candidates', 'meta', 'shared'];
 
@@ -19,7 +19,7 @@ export function openDb() {
       resolve(db);
     };
     req.onerror = () => reject(req.error);
-    req.onblocked = () => reject(new Error('Cardlet is open in another tab with an older version. Close other tabs and reload.'));
+    req.onblocked = () => reject(new Error('Holos is open in another tab with an older version. Close other tabs and reload.'));
   });
   return dbp;
 }

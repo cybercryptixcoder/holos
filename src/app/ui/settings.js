@@ -23,13 +23,13 @@ async function exportBackup() {
   for (const c of await db.all('captures')) {
     captures.push({ ...c, image: c.image ? await blobToDataUrl(c.image) : null });
   }
-  const data = { app: 'cardlet', version: 1, exportedAt: nowIso(), entries, captures };
-  download(`cardlet-backup-${today()}.json`, JSON.stringify(data), 'application/json');
+  const data = { app: 'holos', version: 1, exportedAt: nowIso(), entries, captures };
+  download(`holos-backup-${today()}.json`, JSON.stringify(data), 'application/json');
 }
 
 async function importBackup(file) {
   const data = JSON.parse(await file.text());
-  if (!data || data.app !== 'cardlet' || !Array.isArray(data.entries)) throw new Error("That isn't a Cardlet backup.");
+  if (!data || data.app !== 'holos' || !Array.isArray(data.entries)) throw new Error("That isn't a Holos backup.");
   let added = 0;
   for (const e of data.entries) {
     if (!e || !e.id || !e.statement) continue;
@@ -71,10 +71,10 @@ export function render(container) {
   storageInfo().then((s) => {
     const kb = s.usage != null ? `${Math.max(1, Math.round(s.usage / 1024))} kB used on this device.` : '';
     mount(store,
-      h('p', { text: s.persisted ? `Your browser has promised to keep Cardlet's data. ${kb}` : `Your browser may clear Cardlet's data if the device runs low on space. ${kb}` }),
+      h('p', { text: s.persisted ? `Your browser has promised to keep your Holos data. ${kb}` : `Your browser may clear your Holos data if the device runs low on space. ${kb}` }),
       !s.persisted && navigator.storage && navigator.storage.persist ? button('Ask the browser to keep my cards', async () => {
         const ok = await navigator.storage.persist();
-        toast(ok ? 'Done. The browser will keep your cards.' : 'The browser said no. Installing Cardlet usually fixes this; backups help too.');
+        toast(ok ? 'Done. The browser will keep your cards.' : 'The browser said no. Installing Holos usually fixes this; backups help too.');
         render(container);
       }, { class: 'btn' }) : null);
   });
@@ -97,7 +97,7 @@ export function render(container) {
       h('section', { class: 'panel' },
         h('h2', { class: 'section-title', text: 'Reading with AI' }),
         h('label', { class: 'check' }, ai, h('span', { text: 'Read new items with AI and suggest cards' })),
-        h('p', { class: 'muted small', text: state.config.ai ? 'When this is on, each item you add is sent to an AI model (DeepSeek V4.1 Flash, run by Luminal) to be understood. Cardlet does not keep it on the server.' : 'AI reading is not available on this site right now.' })),
+        h('p', { class: 'muted small', text: state.config.ai ? 'When this is on, each item you add is sent to an AI model (DeepSeek V4.1 Flash, run by Luminal) to be understood. Holos does not keep it on the server.' : 'AI reading is not available on this site right now.' })),
       h('section', { class: 'panel' },
         h('h2', { class: 'section-title', text: 'Your data' }),
         store,
@@ -123,10 +123,10 @@ export function render(container) {
         }, { class: 'btn danger' })),
       h('section', { class: 'panel prose' },
         h('h2', { class: 'section-title', text: 'Privacy' }),
-        h('p', { text: 'Your cards live in this browser. Cardlet has no accounts and no tracking beyond anonymous page-view counts (Cloudflare Web Analytics, no cookies).' }),
-        h('p', { text: 'When you add something, that one item is sent to the AI model to be read, and the answer comes back to you. Cardlet does not store it on the server. Health and money cards are private by default, and private cards are never sent to any AI.' }),
+        h('p', { text: 'Your cards live in this browser. Holos has no accounts and no tracking beyond anonymous page-view counts (Cloudflare Web Analytics, no cookies).' }),
+        h('p', { text: 'When you add something, that one item is sent to the AI model to be read, and the answer comes back to you. Holos does not store it on the server. Health and money cards are private by default, and private cards are never sent to any AI.' }),
         state.config.sync ? h('p', { text: 'If you turn on sync, an encrypted copy of your cards is kept on the server so your devices and the AIs you connect can read them. The key stays on your devices; a connected AI only unlocks the cards that connection allows, only while answering. If this project ever becomes part of a company, synced data could transfer with it; you can delete it at any time from Connect or here.' }) : null,
-        h('p', { text: 'Cardlet is a personal project by Shreyas Naik. Questions: hello@apparentlyworks.com' }))));
+        h('p', { text: 'Holos is a personal project by Shreyas Naik. Questions: hello@apparentlyworks.com' }))));
 }
 
 export function unmount() {}

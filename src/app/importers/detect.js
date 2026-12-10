@@ -12,7 +12,7 @@ function sniffJson(json, name) {
     const it = parseKeepNote(json);
     return { kind: 'keep', label: 'Google Keep note', sourceKind: 'Google Keep notes (their own notes)', authors: [], items: it ? [it] : [], media: 0 };
   }
-  throw new Error(`${name} isn't a format Cardlet knows. Try a WhatsApp, Telegram, Google Keep, ChatGPT or Claude export, or plain notes.`);
+  throw new Error(`${name} isn't a format Holos knows. Try a WhatsApp, Telegram, Google Keep, ChatGPT or Claude export, or plain notes.`);
 }
 
 async function fromZip(file) {
@@ -55,7 +55,7 @@ async function fromZip(file) {
     out.push(parseNotes(files));
     return out;
   }
-  throw new Error(`Nothing Cardlet can read in ${file.name} (${names.length} files).`);
+  throw new Error(`Nothing Holos can read in ${file.name} (${names.length} files).`);
 }
 
 export async function parseFiles(fileList) {
@@ -75,7 +75,7 @@ export async function parseFiles(fileList) {
       if (looksLikeWhatsApp(text)) results.push(parseWhatsApp(text, { label: name.replace(/\.txt$/i, ''), preferMonthFirst: monthFirst() }));
       else notes.push({ name, text, lastModified: file.lastModified });
     } else {
-      throw new Error(`${name} isn't a format Cardlet knows.`);
+      throw new Error(`${name} isn't a format Holos knows.`);
     }
   }
   if (notes.length) results.push(parseNotes(notes));

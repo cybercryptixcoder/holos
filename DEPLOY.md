@@ -1,4 +1,4 @@
-# Deploying Cardlet
+# Deploying Holos
 
 Cloudflare Pages with Pages Functions and one D1 database, all on the free plan.
 
@@ -8,7 +8,7 @@ Workers & Pages → Create → Pages → Connect to Git → `cybercryptixcoder/h
 
 | Setting | Value |
 |---|---|
-| Project name | `cardlet` |
+| Project name | `holos` |
 | Production branch | `main` |
 | Framework preset | None |
 | Build command | `npm run build` |
@@ -17,8 +17,8 @@ Workers & Pages → Create → Pages → Connect to Git → `cybercryptixcoder/h
 
 ## 2. D1 database
 
-Workers & Pages → D1 → Create database → name `cardlet-db`.
-Then in the Pages project → Settings → Bindings → Add → D1 database: variable name `DB`, database `cardlet-db` (production and preview).
+Workers & Pages → D1 → Create database → name `holos-db`.
+Then in the Pages project → Settings → Bindings → Add → D1 database: variable name `DB`, database `holos-db` (production and preview).
 The tables create themselves on first use. `migrations/0001_init.sql` holds the same schema if you prefer to run it by hand.
 
 ## 3. Variables and secrets
@@ -42,9 +42,9 @@ Set the compatibility date to `2026-11-01` or later (Settings → Runtime).
 
 ## 4. Domain and analytics
 
-Custom domains → `cardlet.apparentlyworks.com`. When it shows Active, Metrics → enable Web Analytics.
+Custom domains → `holos.apparentlyworks.com`. When it shows Active, Metrics → enable Web Analytics.
 
 ## 5. Check
 
-- `https://cardlet.apparentlyworks.com/api/config` answers `{"ai":true,"sync":…}`.
-- Run the end-to-end tests against the live site: `python3 tests/e2e/test_app.py https://cardlet.apparentlyworks.com` (and `test_sync.py`, `test_device.py` if sync is on).
+- `https://holos.apparentlyworks.com/api/config` answers `{"ai":true,"sync":…}`.
+- Run the end-to-end tests against the live site: `python3 tests/e2e/test_app.py https://holos.apparentlyworks.com` (and `test_sync.py`, `test_device.py` if sync is on).

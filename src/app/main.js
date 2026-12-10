@@ -43,7 +43,7 @@ function route() {
   window.scrollTo(0, 0);
   current.render(viewEl, query);
   const title = { now: 'Now', cards: 'Cards', brief: 'Brief', connect: 'Connect', import: 'Start with what you have', settings: 'Settings' }[name];
-  document.title = name === 'now' ? 'Cardlet' : `${title} · Cardlet`;
+  document.title = name === 'now' ? 'Holos' : `${title} · Holos`;
 }
 
 function shell() {
@@ -54,7 +54,7 @@ function shell() {
   viewEl = h('main', { id: 'view', class: 'view', tabindex: '-1' });
   mount(app,
     h('header', { class: 'top' },
-      h('a', { href: '#/now', class: 'wordmark', 'aria-label': 'Cardlet, go to Now' }, h('span', { class: 'mark', 'aria-hidden': 'true' }), 'Cardlet'),
+      h('a', { href: '#/now', class: 'wordmark', 'aria-label': 'Holos, go to Now' }, h('span', { class: 'mark', 'aria-hidden': 'true' }), 'Holos'),
       nav,
       h('a', { href: '#/settings', class: 'icon-btn settings-link', 'aria-label': 'Settings' }, icon('settings'))),
     viewEl);
@@ -112,7 +112,7 @@ async function start() {
   try {
     await load();
   } catch (e) {
-    mount(viewEl, h('div', { class: 'panel' }, h('h1', { text: "Cardlet can't open its storage" }), h('p', { text: e.message || 'Your browser blocked local storage. Private browsing modes can do this.' })));
+    mount(viewEl, h('div', { class: 'panel' }, h('h1', { text: "Holos can't open its storage" }), h('p', { text: e.message || 'Your browser blocked local storage. Private browsing modes can do this.' })));
     return;
   }
   // The site's switches (AI reading, sync). Remembered so the app works the same offline.

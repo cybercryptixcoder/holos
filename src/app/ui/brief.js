@@ -128,7 +128,7 @@ export function render(container) {
   mount(container,
     h('div', { class: 'page narrow' },
       h('h1', { text: 'Brief an AI' }),
-      h('p', { class: 'lede', text: `Say what you're about to do. Cardlet picks the cards that help and writes a short brief to paste into any AI: ChatGPT, Claude, Gemini or anything else.` }),
+      h('p', { class: 'lede', text: `Say what you're about to do. Holos picks the cards that help and writes a short brief to paste into any AI: ChatGPT, Claude, Gemini or anything else.` }),
       form,
       out,
       h('p', { class: 'muted small', text: `Only cards that help with the task are included. Private cards never are. You have ${cardCount} card${cardCount === 1 ? '' : 's'} that can be used.` }),

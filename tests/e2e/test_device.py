@@ -66,7 +66,7 @@ with sync_playwright() as p:
     check(re.search(r'Dec 17|Thu', text), 'shared screenshot is read with its date', text[:300])
     pg.locator('.stack .card-actions button').first.click()
     pg.wait_for_timeout(400)
-    shared_left = pg.evaluate("""() => new Promise((res) => { const q = indexedDB.open('cardlet'); q.onsuccess = () => {
+    shared_left = pg.evaluate("""() => new Promise((res) => { const q = indexedDB.open('holos'); q.onsuccess = () => {
         const g = q.result.transaction('shared').objectStore('shared').getAll(); g.onsuccess = () => { q.result.close(); res(g.result.length); }; }; })""")
     check(shared_left == 0, 'share inbox is emptied after pickup', str(shared_left))
 

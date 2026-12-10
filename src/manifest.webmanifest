@@ -1,6 +1,6 @@
 {
-  "name": "Cardlet",
-  "short_name": "Cardlet",
+  "name": "Holos",
+  "short_name": "Holos",
   "description": "Small cards about your life that every AI can read.",
   "id": "/",
   "start_url": "/#/now",

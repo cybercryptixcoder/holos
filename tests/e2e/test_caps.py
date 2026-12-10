@@ -16,7 +16,7 @@ def check(ok, what, detail=''):
 
 def server(port, **binds):
     state = tempfile.mkdtemp()
-    cmd = ['npx', 'wrangler', 'pages', 'dev', 'dist', '--port', str(port), '--d1', 'DB=cardlet-caps',
+    cmd = ['npx', 'wrangler', 'pages', 'dev', 'dist', '--port', str(port), '--d1', 'DB=holos-caps',
            '--persist-to', state, '--compatibility-date', '2026-11-01']
     for k, v in binds.items():
         cmd += ['--binding', f'{k}={v}']
@@ -79,7 +79,7 @@ try:
         pg.locator('dialog.sheet').get_by_label('Date', exact=True).fill('2026-12-11')
         pg.click('dialog.sheet button[type=submit]')
         pg.wait_for_timeout(400)
-        n = pg.evaluate("""() => new Promise((res) => { const q = indexedDB.open('cardlet'); q.onsuccess = () => {
+        n = pg.evaluate("""() => new Promise((res) => { const q = indexedDB.open('holos'); q.onsuccess = () => {
             const g = q.result.transaction('entries').objectStore('entries').getAll(); g.onsuccess = () => res(g.result.length); }; })""")
         check(n == 1, 'hand-written card is kept')
         b.close()

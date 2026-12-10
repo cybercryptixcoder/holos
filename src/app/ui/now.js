@@ -24,7 +24,7 @@ export function render(container, query) {
       h('div', { class: 'now-main' }, welcomeEl, captureBox(), stackEl),
       comingEl,
       moreEl));
-  if (query.get('share') === 'retry') toast('Sharing needs Cardlet to be open once first. Try sharing again.');
+  if (query.get('share') === 'retry') toast('Sharing needs Holos to be open once first. Try sharing again.');
   drawWelcome(query.get('welcome') === '1');
   drawStack();
   drawSections();
@@ -46,7 +46,7 @@ function drawWelcome(force) {
   mount(welcomeEl,
     h('section', { class: 'welcome' },
       h('h1', { text: 'Small cards about your life that every AI can read.' }),
-      h('p', { text: "Add anything you'd tell a friend who helps you plan: an invite, a deadline, a screenshot, a link to something you're into. Cardlet turns it into a card you confirm with one tap, and every AI you use can read your cards." }),
+      h('p', { text: "Add anything you'd tell a friend who helps you plan: an invite, a deadline, a screenshot, a link to something you're into. Holos turns it into a card you confirm with one tap, and every AI you use can read your cards." }),
       h('div', { class: 'welcome-actions' },
         h('a', { href: '#/import', class: 'btn btn-primary' }, 'Start with what you already have'),
         h('span', { class: 'muted', text: 'or add your first thing below.' }))));
@@ -57,7 +57,7 @@ function drawWelcome(force) {
 function captureBox() {
   const ta = h('textarea', { rows: 3, placeholder: 'Drop a screenshot, link or thought', 'aria-label': 'Something to add', maxlength: 20000 });
   const chips = h('div', { class: 'chips' });
-  const note = h('input', { type: 'text', class: 'note-input', placeholder: 'Note for Cardlet (optional), e.g. "I\'m going"', 'aria-label': 'Note about the attachment', maxlength: 600, hidden: true });
+  const note = h('input', { type: 'text', class: 'note-input', placeholder: 'Note for Holos (optional), e.g. "I\'m going"', 'aria-label': 'Note about the attachment', maxlength: 600, hidden: true });
   const file = h('input', { type: 'file', multiple: true, accept: 'image/*,.txt,.md,text/plain', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
   const addBtn = h('button', { type: 'submit', class: 'btn btn-primary' }, 'Add');
 
@@ -96,7 +96,7 @@ function captureBox() {
     ta, chips, note,
     h('div', { class: 'capture-bar' },
       button('Attach a file', () => file.click(), { class: 'icon-btn', icon: 'attach', iconOnly: true }),
-      h('span', { class: 'hint', text: state.config.ai ? 'Cardlet reads it and asks you to confirm.' : 'AI reading is off; you can write the card yourself.' }),
+      h('span', { class: 'hint', text: state.config.ai ? 'Holos reads it and asks you to confirm.' : 'AI reading is off; you can write the card yourself.' }),
       addBtn),
     file);
 

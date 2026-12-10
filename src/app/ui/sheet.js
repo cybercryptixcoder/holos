@@ -173,7 +173,7 @@ function icsEscape(s) {
 export function ics(e) {
   const d = e.date.replace(/-/g, '');
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Cardlet//EN', 'BEGIN:VEVENT', `UID:${e.id}@cardlet`, `DTSTAMP:${stamp}`];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Holos//EN', 'BEGIN:VEVENT', `UID:${e.id}@holos`, `DTSTAMP:${stamp}`];
   if (e.time) {
     const start = `${d}T${e.time.replace(':', '')}00`;
     lines.push(`DTSTART:${start}`);

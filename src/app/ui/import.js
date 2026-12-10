@@ -34,7 +34,7 @@ function page(...kids) {
 function start() {
   page(
     h('h1', { text: 'Start with what you already have' }),
-    h('p', { class: 'lede', text: 'Most people already have context about themselves in two places: what their AIs remember, and the chat or notes app where they dump things for later. Cardlet can read both. Nothing is saved until you keep it.' }),
+    h('p', { class: 'lede', text: 'Most people already have context about themselves in two places: what their AIs remember, and the chat or notes app where they dump things for later. Holos can read both. Nothing is saved until you keep it.' }),
     h('div', { class: 'paths' },
       h('button', { type: 'button', class: 'path index-card', onclick: memoryPath },
         h('span', { class: 'path-title', text: 'Memory from an AI you use' }),
@@ -68,7 +68,7 @@ function memoryPath() {
     if (!text) return paste.focus();
     const name = assistant.value === 'Another assistant' ? 'Another assistant' : assistant.value;
     const src = parseMemoryPaste(text, name);
-    if (!src.items.length) return toast('That paste has no lines Cardlet can read.');
+    if (!src.items.length) return toast('That paste has no lines Holos can read.');
     run([src]);
   });
   page(h('h1', { text: 'Memory from an AI you use' }), form);
@@ -153,7 +153,7 @@ async function run(sources) {
   abort = null;
   if (!all.length) {
     page(h('h1', { text: 'Nothing to review' }),
-      h('p', { text: problem ? problem.message : 'Cardlet found nothing lasting about you in that. Try another source.' }),
+      h('p', { text: problem ? problem.message : 'Holos found nothing lasting about you in that. Try another source.' }),
       h('div', { class: 'card-actions' }, button('Try another source', start, { class: 'btn btn-primary' })));
     return;
   }

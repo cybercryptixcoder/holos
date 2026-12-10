@@ -1,9 +1,9 @@
-// Cardlet service worker: offline app shell, and the Android share sheet (Web Share Target).
+// Holos service worker: offline app shell, and the Android share sheet (Web Share Target).
 // The API and MCP endpoints are never cached.
 import { put } from './app/db.js';
 
 const BUILD = '__BUILD__';
-const CACHE = `cardlet-${BUILD}`;
+const CACHE = `holos-${BUILD}`;
 const SHELL = [
   '/',
   `/app.js?v=${BUILD}`,
@@ -25,7 +25,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('cardlet-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('holos-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -61,7 +61,7 @@ async function shell(request) {
     return res;
   } catch {
     const cached = await caches.match('/');
-    return cached || new Response('Cardlet is offline and has not been opened on this device before.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    return cached || new Response('Holos is offline and has not been opened on this device before.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   }
 }
 

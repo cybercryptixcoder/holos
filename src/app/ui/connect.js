@@ -10,21 +10,21 @@ const openIds = new Set(); // connection panels the person has opened, kept open
 const CLIENTS = [
   ['Claude', (u) => [
     'On claude.ai or in the Claude app, go to Customize > Connectors and choose Add custom connector.',
-    'Name it Cardlet and paste the address above as the server URL. Leave the OAuth settings empty: Cardlet needs no sign-in. Add it.',
-    'In a chat, turn Cardlet on from the + menu. Free plans can add one custom connector; on Team and Enterprise plans an Owner adds it.',
+    'Name it Holos and paste the address above as the server URL. Leave the OAuth settings empty: Holos needs no sign-in. Add it.',
+    'In a chat, turn Holos on from the + menu. Free plans can add one custom connector; on Team and Enterprise plans an Owner adds it.',
   ]],
   ['ChatGPT', (u) => [
     'On chatgpt.com, go to chatgpt.com/plugins, select the + button, then Add custom MCP server. (If you don\'t see it, turn on Developer mode in Settings first.)',
     'Paste the address above. Set authentication to No authentication and create it.',
-    'Pick Cardlet from the tools menu in a chat.',
+    'Pick Holos from the tools menu in a chat.',
   ]],
   ['Gemini', (u) => [
     "In the Gemini web app, open Connected apps in settings and add a custom app with the address above (Keep Activity must be on).",
     'After that it also works in the Gemini mobile app.',
   ]],
-  ['Cursor', (u) => ['Settings → MCP → Add a server with this URL, or add it to ~/.cursor/mcp.json:', { code: JSON.stringify({ mcpServers: { cardlet: { url: u } } }, null, 2) }]],
-  ['Claude Code', (u) => ['Run in a terminal:', { code: `claude mcp add --transport http cardlet ${u}` }]],
-  ['Codex', (u) => ['Run in a terminal (also used by the ChatGPT desktop app):', { code: `codex mcp add cardlet --url ${u}` }]],
+  ['Cursor', (u) => ['Settings → MCP → Add a server with this URL, or add it to ~/.cursor/mcp.json:', { code: JSON.stringify({ mcpServers: { holos: { url: u } } }, null, 2) }]],
+  ['Claude Code', (u) => ['Run in a terminal:', { code: `claude mcp add --transport http holos ${u}` }]],
+  ['Codex', (u) => ['Run in a terminal (also used by the ChatGPT desktop app):', { code: `codex mcp add holos --url ${u}` }]],
 ];
 
 function secretField(value, label) {
@@ -50,10 +50,10 @@ function setupGuide(url) {
 
 function bookmarklet() {
   const code = `javascript:(()=>{const d={url:location.href,title:document.title,text:String(getSelection()||'').slice(0,4000)};window.open('${location.origin}/#add='+encodeURIComponent(JSON.stringify(d)),'_blank')})()`;
-  const a = h('a', { href: code, class: 'bookmarklet', onclick: (e) => { e.preventDefault(); toast('Drag this button to your bookmarks bar.'); } }, icon('plus'), 'Send to Cardlet');
+  const a = h('a', { href: code, class: 'bookmarklet', onclick: (e) => { e.preventDefault(); toast('Drag this button to your bookmarks bar.'); } }, icon('plus'), 'Send to Holos');
   return h('section', { class: 'panel' },
     h('h2', { class: 'section-title', text: 'On a computer' }),
-    h('p', { text: 'Drag this button to your bookmarks bar. On any page, click it to send the page (and any text you selected) to Cardlet.' }),
+    h('p', { text: 'Drag this button to your bookmarks bar. On any page, click it to send the page (and any text you selected) to Holos.' }),
     a);
 }
 
@@ -64,11 +64,11 @@ function installPanel() {
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const kids = [h('h2', { class: 'section-title', text: 'On your phone' })];
   if (android || !ios) {
-    kids.push(h('p', { text: 'Android: install Cardlet and it appears in your share sheet. Share a screenshot, link or text to it from any app.' }));
-    if (window.__installPrompt && !standalone) kids.push(button('Install Cardlet', async () => { window.__installPrompt.prompt(); window.__installPrompt = null; }, { class: 'btn btn-primary' }));
+    kids.push(h('p', { text: 'Android: install Holos and it appears in your share sheet. Share a screenshot, link or text to it from any app.' }));
+    if (window.__installPrompt && !standalone) kids.push(button('Install Holos', async () => { window.__installPrompt.prompt(); window.__installPrompt = null; }, { class: 'btn btn-primary' }));
   }
   if (ios || !android) {
-    kids.push(h('p', { text: "iPhone: in Safari, tap Share, then Add to Home Screen. That also keeps your cards safe (Safari clears website data that isn't on the Home Screen after a week without a visit). To share into Cardlet from other apps you need a capture link, which needs sync." }));
+    kids.push(h('p', { text: "iPhone: in Safari, tap Share, then Add to Home Screen. That also keeps your cards safe (Safari clears website data that isn't on the Home Screen after a week without a visit). To share into Holos from other apps you need a capture link, which needs sync." }));
   }
   return h('section', { class: 'panel' }, kids);
 }
@@ -104,14 +104,14 @@ function syncOffDevice(container) {
       h('h1', { text: 'Connect' }),
       h('section', { class: 'panel' },
         h('h2', { class: 'section-title', text: 'Sync and live connections' }),
-        h('p', { text: 'Turning on sync keeps an encrypted copy of your cards on Cardlet\'s server so your devices stay in step and the AIs you connect can read them.' }),
+        h('p', { text: 'Turning on sync keeps an encrypted copy of your cards on the Holos server so your devices stay in step and the AIs you connect can read them.' }),
         h('ul', { class: 'plain' },
           h('li', { text: 'Your cards are encrypted on this device with a key that never leaves your devices.' }),
           h('li', { text: 'Each AI you connect gets its own link. It can only read the categories you allow, never private cards, and you can remove it at any time.' }),
           h('li', { text: 'An AI can suggest new cards, but they only reach your inbox. Nothing is added until you confirm it.' })),
         sync.sync.notice ? h('p', { class: 'error', text: sync.sync.notice }) : null,
         go,
-        h('p', { class: 'muted small', text: 'Already using Cardlet on another device? Open the pairing link from that device here instead.' })),
+        h('p', { class: 'muted small', text: 'Already using Holos on another device? Open the pairing link from that device here instead.' })),
       installPanel(),
       bookmarklet()));
 }
@@ -169,13 +169,13 @@ function shortcutSteps(url) {
   return h('div', { class: 'guide' },
     h('p', { class: 'small', text: 'iPhone shortcut, about two minutes to set up:' }),
     steps([
-      'Open Shortcuts, tap +, and name the shortcut "Send to Cardlet".',
+      'Open Shortcuts, tap +, and name the shortcut "Send to Holos".',
       'Open its settings (the i button) and turn on Show in Share Sheet. Let it receive Images, Text and URLs.',
       'Add the action "Get Contents of URL". Set the URL to the address above, Method to POST, and Request Body to Form.',
       'Add a form field named file, type File, and set it to Shortcut Input.',
       'For photos, add "Convert Image" (JPEG) and "Resize Image" (width 1600) before that step, so big photos fit.',
       'Optional: add "Dictate Text" first and a form field named note set to the dictated text, to speak a note like "I\'m going".',
-      'Now share anything to Send to Cardlet. Open Cardlet to confirm it.',
+      'Now share anything to Send to Holos. Open Holos to confirm it.',
     ]),
     button('Send a test', async () => {
       const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: 'Test from the Connect page', note: 'just testing' }) });
@@ -230,7 +230,7 @@ function syncOn(container) {
         h('p', { text: 'Each AI gets its own private address. It reads your cards when your chat needs them, and only the categories you allow.' }),
         list, newConn, formSlot),
       h('section', { class: 'panel' },
-        h('h2', { class: 'section-title', text: 'Share into Cardlet from iPhone' }),
+        h('h2', { class: 'section-title', text: 'Share into Holos from iPhone' }),
         h('p', { text: 'A capture link lets an iPhone shortcut send screenshots, links and text straight to your inbox.' }),
         captureList, newCap),
       installPanel(),

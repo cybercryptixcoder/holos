@@ -22,7 +22,7 @@ def check(ok, what, detail=''):
     print(('PASS ' if ok else 'FAIL ') + what + (f'  [{detail}]' if detail and not ok else ''), flush=True)
     return ok
 
-ENTRIES_JS = """() => new Promise((res, rej) => { const q = indexedDB.open('cardlet'); q.onerror = () => rej(q.error);
+ENTRIES_JS = """() => new Promise((res, rej) => { const q = indexedDB.open('holos'); q.onerror = () => rej(q.error);
   q.onsuccess = () => { const g = q.result.transaction('entries').objectStore('entries').getAll(); g.onsuccess = () => { q.result.close(); res(g.result.filter(e => !e.deleted)); }; }; })"""
 
 def entries(pg):
@@ -239,7 +239,7 @@ with sync_playwright() as p:
     check(len(entries(pg)) == n2, 'backup restores every card', str(len(entries(pg))))
     pri = [e for e in find(pg, 'Priya') if e.get('date')]
     check(pri and pri[0].get('date') == sun.isoformat(), 'restored card keeps its data')
-    imgs = pg.evaluate("""() => new Promise((res) => { const q = indexedDB.open('cardlet'); q.onsuccess = () => {
+    imgs = pg.evaluate("""() => new Promise((res) => { const q = indexedDB.open('holos'); q.onsuccess = () => {
       const g = q.result.transaction('captures').objectStore('captures').getAll();
       g.onsuccess = () => { q.result.close(); res(g.result.filter(c => c.image instanceof Blob && c.image.size > 1000).length); }; }; })""")
     check(imgs >= 1, 'restored items keep their screenshots', str(imgs))

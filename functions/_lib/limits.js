@@ -15,7 +15,7 @@ export function limitsFrom(env) {
 }
 
 export async function visitorId(request, env, day = utcDay()) {
-  return (await sha256hex(`${clientIp(request)}|${env.RATE_SALT || 'cardlet-dev'}|${day}`)).slice(0, 32);
+  return (await sha256hex(`${clientIp(request)}|${env.RATE_SALT || 'holos-dev'}|${day}`)).slice(0, 32);
 }
 
 // Per-key minute limiter used by non-AI endpoints too (capture links, MCP, vault creation).
@@ -51,7 +51,7 @@ export async function reserve(request, env, estimateMicro) {
 
   if (spent > lim.budgetMicro) {
     await refund();
-    throw new HttpError(429, 'daily_budget', "Cardlet's AI reading is paused until tomorrow (the shared daily limit is used up). Your items are saved and will be read then.", { 'retry-after': String(secondsToUtcMidnight()) });
+    throw new HttpError(429, 'daily_budget', "AI reading is paused until tomorrow (the shared daily limit is used up). Your items are saved and will be read then.", { 'retry-after': String(secondsToUtcMidnight()) });
   }
   if (calls > lim.perDay) {
     await refund();
@@ -60,7 +60,7 @@ export async function reserve(request, env, estimateMicro) {
   if (n > lim.perMinute) {
     await refund();
     const wait = 60 - new Date().getUTCSeconds();
-    throw new HttpError(429, 'rate_limited', `That's a lot at once. Cardlet will continue in ${wait} seconds.`, { 'retry-after': String(wait) });
+    throw new HttpError(429, 'rate_limited', `That's a lot at once. Holos will continue in ${wait} seconds.`, { 'retry-after': String(wait) });
   }
   if (Math.random() < 0.02) {
     const old = new Date(Date.now() - 3 * 86400000).toISOString();

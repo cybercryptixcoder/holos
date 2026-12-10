@@ -39,7 +39,7 @@ async function fetchWithTimeout(url, ms, accept) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
   try {
-    return await fetch(url, { signal: ctrl.signal, redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0 (compatible; Cardlet/1.0; +https://cardlet.apparentlyworks.com)', accept } });
+    return await fetch(url, { signal: ctrl.signal, redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0 (compatible; Holos/1.0; +https://holos.apparentlyworks.com)', accept } });
   } finally {
     clearTimeout(t);
   }

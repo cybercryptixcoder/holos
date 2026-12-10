@@ -40,7 +40,7 @@ async def mcp_session(url, mode, calls):
             out[key] = (text_of(r), bool(getattr(r, 'is_error', False) or getattr(r, 'isError', False)))
     return out
 
-ENTRIES_JS = """() => new Promise((res) => { const q = indexedDB.open('cardlet');
+ENTRIES_JS = """() => new Promise((res) => { const q = indexedDB.open('holos');
   q.onsuccess = () => { const g = q.result.transaction('entries').objectStore('entries').getAll(); g.onsuccess = () => { q.result.close(); res(g.result.filter(e => !e.deleted)); }; }; })"""
 
 def statements(pg):

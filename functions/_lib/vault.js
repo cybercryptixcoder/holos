@@ -249,7 +249,7 @@ export async function capture(request, env, token) {
   if (image) total.set(image.bytes, 4 + header.length);
   await addToInbox(conn, null, total);
   await touchConnection(conn.d, conn.row);
-  return json({ ok: true, message: 'Sent to Cardlet. Open it to confirm.' });
+  return json({ ok: true, message: 'Sent to Holos. Open it to confirm.' });
 }
 
 export { unb64u };

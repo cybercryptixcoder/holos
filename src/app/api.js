@@ -1,4 +1,4 @@
-// Calls to Cardlet's own server. Returns { ok, data } or { ok: false, status, code, message, retryAfter }.
+// Calls to the Holos server. Returns { ok, data } or { ok: false, status, code, message, retryAfter }.
 import { tz, today } from './store.js';
 
 async function call(path, { method = 'GET', body, headers = {}, timeoutMs = 70000 } = {}) {
@@ -27,7 +27,7 @@ async function call(path, { method = 'GET', body, headers = {}, timeoutMs = 7000
       ok: false,
       status: 0,
       code: offline ? 'offline' : e.name === 'AbortError' ? 'timeout' : 'network',
-      message: offline ? "You're offline. It's saved and will be read when you're back online." : e.name === 'AbortError' ? 'That took too long. Try again.' : "Couldn't reach Cardlet's server. Try again.",
+      message: offline ? "You're offline. It's saved and will be read when you're back online." : e.name === 'AbortError' ? 'That took too long. Try again.' : "Couldn't reach the Holos server. Try again.",
     };
   } finally {
     clearTimeout(timer);

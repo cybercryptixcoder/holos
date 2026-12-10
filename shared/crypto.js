@@ -48,7 +48,7 @@ export function aesKey(raw) {
 export async function connectionKey(secretB64u, connId) {
   const ikm = await crypto.subtle.importKey('raw', unb64u(secretB64u), 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
-    { name: 'HKDF', hash: 'SHA-256', salt: enc.encode(connId), info: enc.encode('cardlet-conn-v1') },
+    { name: 'HKDF', hash: 'SHA-256', salt: enc.encode(connId), info: enc.encode('holos-conn-v1') },
     ikm,
     { name: 'AES-GCM', length: 256 },
     false,
